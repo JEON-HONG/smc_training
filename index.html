@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>진료 통계 챗봇</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  background: #f0f4fb;
+  color: #1e293b;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36px 16px 56px;
+}
+
+.card {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 18px rgba(0,0,0,.08);
+  padding: 28px 32px;
+  width: 100%;
+  max-width: 760px;
+  margin-bottom: 16px;
+}
+
+/* ── 헤더 ── */
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.header-title h1 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1e3a8a;
+}
+.header-title .sub {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+/* 연결 상태 표시등 */
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: all .3s;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.status-pill.checking { background:#f3f4f6; border-color:#d1d5db; color:#6b7280; }
+.status-pill.ok       { background:#f0fdf4; border-color:#86efac; color:#166534; }
+.status-pill.error    { background:#fef2f2; border-color:#fca5a5; color:#991b1b; }
+.status-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+.checking .status-dot { background:#9ca3af; }
+.ok       .status-dot { background:#22c55e; animation:pulse 2s infinite; }
+.error    .status-dot { background:#ef4444; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ── 예시 질문 버튼 ── */
+.quick-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ca3af;
+  letter-spacing: .05em;
+  margin-bottom: 8px;
+}
+.quick-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 18px;
+}
+.quick-btn {
+  padding: 7px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1.5px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background .15s, border-color .15s;
+  white-space: nowrap;
+}
+.quick-btn:hover { background: #dbeafe; border-color: #93c5fd; }
+
+/* ── 질문 입력행 ── */
+.input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.question-input {
+  flex: 1;
+  border: 2px solid #d1d5db;
+  border-radius: 12px;
+  padding: 13px 16px;
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+  background: #fff;
+}
+.question-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px #dbeafe;
+}
+.question-input::placeholder { color: #9ca3af; }
+
+.ask-btn {
+  padding: 13px 24px;
+  border-radius: 12px;
+  background: #1e40af;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+  transition: background .15s, transform .1s;
+  flex-shrink: 0;
+}
+.ask-btn:hover:not(:disabled) { background: #1d4ed8; }
+.ask-btn:active:not(:disabled) { transform: scale(.97); }
+.ask-btn:disabled { background: #93c5fd; cursor: not-allowed; }
+
+/* ── 진행 바 ── */
+.progress {
+  height: 3px;
+  background: #e0e7ff;
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 14px;
+  display: none;
+}
+.progress.on { display: block; }
+.progress-fill {
+  height: 100%;
+  width: 35%;
+  background: linear-gradient(90deg, #3b82f6, #818cf8);
+  border-radius: 2px;
+  animation: slide 1.1s ease-in-out infinite;
+}
+@keyframes slide { 0%{margin-left:-35%} 100%{margin-left:100%} }
+
+/* ── 에러 ── */
+.error-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #991b1b;
+  white-space: pre-wrap;
+  display: none;
+}
+.error-box.on { display: block; }
+
+/* ── 답변 영역 ── */
+.answer-section { margin-top: 20px; }
+.answer-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7280;
+  letter-spacing: .05em;
+  margin-bottom: 8px;
+}
+.answer-placeholder {
+  min-height: 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #c4c9d4;
+  font-size: 13px;
+}
+.answer-placeholder .ph-icon { font-size: 36px; }
+
+.answer-box {
+  min-height: 100px;
+  padding: 18px 20px;
+  background: linear-gradient(135deg, #f8faff, #f0f4ff);
+  border: 1px solid #c7d7fe;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 1.85;
+  color: #1e293b;
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: none;
+}
+.answer-box.on { display: block; }
+
+/* ── 출처 ── */
+.sources-box {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #93c5fd;
+  border-radius: 8px;
+  display: none;
+}
+.sources-box.on { display: block; }
+.sources-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7280;
+  letter-spacing: .06em;
+  margin-bottom: 6px;
+}
+.source-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dotted #e5e7eb;
+  font-size: 12px;
+}
+.source-item:last-child { border-bottom: none; }
+.source-line {
+  flex: 1;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+.source-score {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 모드 토글 ── */
+.mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  transition: background .3s, border-color .3s;
+}
+.mode-bar.vibe    { background: #fff7ed; border: 1.5px solid #fed7aa; }
+.mode-bar.harness { background: #eff6ff; border: 1.5px solid #bfdbfe; }
+
+.mode-badge {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  padding: 4px 12px;
+  border-radius: 20px;
+  flex-shrink: 0;
+}
+.vibe    .mode-badge { background: #ff6b00; color: #fff; }
+.harness .mode-badge { background: #1e40af; color: #fff; }
+
+.mode-desc {
+  font-size: 12px;
+  color: #6b7280;
+  flex: 1;
+}
+.vibe    .mode-desc { color: #92400e; }
+.harness .mode-desc { color: #1e3a8a; }
+
+/* 토글 스위치 */
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+.toggle-track {
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  background: #d1d5db;
+  position: relative;
+  transition: background .25s;
+  flex-shrink: 0;
+}
+.toggle-track.on { background: #1e40af; }
+.toggle-thumb {
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  transition: left .25s;
+}
+.toggle-track.on .toggle-thumb { left: 23px; }
+.toggle-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+/* ── 액션 바 ── */
+.action-bar {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.action-btn {
+  padding: 5px 13px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+  color: #374151;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all .15s;
+}
+.action-btn:hover { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+
+/* ── 비교 버튼 ── */
+.cmp-btn {
+  padding: 13px 20px;
+  border-radius: 12px;
+  background: #7c3aed;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  transition: background .15s, transform .1s;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.cmp-btn:hover:not(:disabled) { background: #6d28d9; }
+.cmp-btn:active:not(:disabled) { transform: scale(.97); }
+.cmp-btn:disabled { background: #c4b5fd; cursor: not-allowed; }
+
+/* ── 비교 카드 ── */
+.cmp-card {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 18px rgba(0,0,0,.08);
+  padding: 24px 28px;
+  width: 100%;
+  max-width: 760px;
+  margin-bottom: 16px;
+  display: none;
+}
+.cmp-card.on { display: block; }
+
+.cmp-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.cmp-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #374151;
+  flex: 1;
+}
+.cmp-q {
+  font-size: 12px;
+  color: #6b7280;
+  background: #f3f4f6;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+
+.cmp-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 580px) { .cmp-cols { grid-template-columns: 1fr; } }
+
+.cmp-col {
+  border-radius: 10px;
+  padding: 14px 16px;
+  min-height: 120px;
+  position: relative;
+}
+.cmp-col.vibe    { background: #fff7ed; border: 1.5px solid #fed7aa; }
+.cmp-col.harness { background: #eff6ff; border: 1.5px solid #bfdbfe; }
+
+.cmp-col-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 20px;
+  margin-bottom: 10px;
+  display: inline-block;
+}
+.cmp-col.vibe    .cmp-col-badge { background: #ff6b00; color: #fff; }
+.cmp-col.harness .cmp-col-badge { background: #1e40af; color: #fff; }
+
+.cmp-answer {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #1e293b;
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 60px;
+}
+.cmp-spinner {
+  font-size: 12px;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+.spin { display: inline-block; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.cmp-sources {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #dbeafe;
+}
+.cmp-src-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #6b7280;
+  letter-spacing: .06em;
+  margin-bottom: 4px;
+}
+.cmp-src-row {
+  font-size: 11px;
+  color: #1e3a8a;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+.cmp-src-score { color: #9ca3af; font-weight: 400; }
+
+@media (max-width: 540px) {
+  .card { padding: 20px 16px; }
+  body  { padding: 20px 8px 40px; }
+  .ask-btn { padding: 13px 16px; font-size: 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ▶ 백엔드 주소 — 이 한 줄만 수정하면 됩니다 -->
+<script>const BE = "http://127.0.0.1:8000";</script>
+
+<!-- ── 헤더 카드 ── -->
+<div class="card">
+  <div class="header-row">
+    <div class="header-title">
+      <span style="font-size:28px">🏥</span>
+      <div>
+        <h1>진료 통계 챗봇</h1>
+        <div class="sub">외래 실적 데이터에 대해 자연어로 질문하세요</div>
+      </div>
+    </div>
+    <div class="status-pill checking" id="status-pill" onclick="checkHealth()" title="클릭해서 재확인">
+      <div class="status-dot"></div>
+      <span id="status-text">확인 중…</span>
+    </div>
+  </div>
+</div>
+
+<!-- ── 챗봇 카드 ── -->
+<div class="card">
+
+  <!-- 모드 토글 -->
+  <div class="mode-bar harness" id="mode-bar">
+    <span class="mode-badge" id="mode-badge">하네스</span>
+    <span class="mode-desc" id="mode-desc">임베딩 검색 → 근거 줄 → 답변 + 출처</span>
+    <div class="toggle-wrap" onclick="toggleMode()" title="바이브 ↔ 하네스 전환">
+      <span class="toggle-label">바이브</span>
+      <div class="toggle-track on" id="toggle-track"><div class="toggle-thumb"></div></div>
+      <span class="toggle-label">하네스</span>
+    </div>
+  </div>
+
+  <!-- 예시 질문 -->
+  <div class="quick-label">예시 질문</div>
+  <div class="quick-btns">
+    <button class="quick-btn" onclick="setQ('소화기내과 외래 건수는?')">소화기내과 외래 건수는?</button>
+    <button class="quick-btn" onclick="setQ('어느 과가 제일 많아?')">어느 과가 제일 많아?</button>
+    <button class="quick-btn" onclick="setQ('외래 총 건수는?')">외래 총 건수는?</button>
+    <button class="quick-btn" onclick="setQ('가장 적은 진료과는?')">가장 적은 진료과는?</button>
+    <button class="quick-btn" onclick="setQ('신경외과 외래 몇 건?')">신경외과 외래 몇 건?</button>
+  </div>
+
+  <!-- 질문 입력 -->
+  <div class="input-row">
+    <input
+      id="q-input"
+      class="question-input"
+      type="text"
+      placeholder="질문을 입력하세요… (Enter 전송)"
+      autocomplete="off"
+    />
+    <button class="ask-btn" id="ask-btn" onclick="ask()">묻기</button>
+    <button class="cmp-btn" id="cmp-btn" onclick="compare()">⚖️ 비교</button>
+  </div>
+
+  <!-- 진행 바 -->
+  <div class="progress" id="progress"><div class="progress-fill"></div></div>
+
+  <!-- 에러 -->
+  <div class="error-box" id="error-box"></div>
+
+  <!-- 답변 -->
+  <div class="answer-section">
+    <div class="answer-label">답변</div>
+
+    <div class="answer-placeholder" id="answer-ph">
+      <div class="ph-icon">💡</div>
+      <div>질문을 입력하면 여기에 답변이 나타납니다</div>
+    </div>
+
+    <div class="answer-box" id="answer-box"></div>
+
+    <!-- 출처 -->
+    <div class="sources-box" id="sources-box"></div>
+  </div>
+
+  <div class="action-bar">
+    <button class="action-btn" onclick="copyAnswer()">📋 복사</button>
+    <button class="action-btn" onclick="clearAll()">🔄 초기화</button>
+  </div>
+</div>
+
+<!-- ── 비교 카드 ── -->
+<div class="cmp-card" id="cmp-card">
+  <div class="cmp-header">
+    <span class="cmp-title">⚖️ 두 모드 비교</span>
+    <span class="cmp-q" id="cmp-q-label"></span>
+  </div>
+  <div class="cmp-cols">
+    <!-- 바이브 -->
+    <div class="cmp-col vibe">
+      <span class="cmp-col-badge">바이브</span>
+      <div class="cmp-answer" id="cmp-vibe-answer">
+        <div class="cmp-spinner"><span class="spin">⏳</span> 응답 대기 중…</div>
+      </div>
+    </div>
+    <!-- 하네스 -->
+    <div class="cmp-col harness">
+      <span class="cmp-col-badge">하네스</span>
+      <div class="cmp-answer" id="cmp-harness-answer">
+        <div class="cmp-spinner"><span class="spin">⏳</span> 응답 대기 중…</div>
+      </div>
+      <div class="cmp-sources" id="cmp-harness-sources" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// 연결 상태 확인
+// ═══════════════════════════════════════════
+async function checkHealth() {
+  const pill = document.getElementById('status-pill');
+  const text = document.getElementById('status-text');
+  pill.className = 'status-pill checking';
+  text.textContent = '확인 중…';
+  try {
+    const res  = await fetch(`${BE}/health`, { signal: AbortSignal.timeout(8000) });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      pill.className   = 'status-pill ok';
+      text.textContent = '● 연결됨';
+    } else {
+      pill.className   = 'status-pill error';
+      text.textContent = '모델 준비 안 됨';
+    }
+  } catch {
+    pill.className   = 'status-pill error';
+    text.textContent = '연결 실패';
+  }
+}
+
+// ═══════════════════════════════════════════
+// 예시 질문 세팅
+// ═══════════════════════════════════════════
+function setQ(q) {
+  document.getElementById('q-input').value = q;
+  document.getElementById('q-input').focus();
+}
+
+// Enter 키 전송
+document.getElementById('q-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); ask(); }
+});
+
+// ═══════════════════════════════════════════
+// 묻기 — POST /api/aggchat
+// 🚫 11434 직접 호출 금지 / 숫자 재계산 금지
+// ═══════════════════════════════════════════
+// ═══════════════════════════════════════════
+// 모드 토글 (바이브 ↔ 하네스)
+// ═══════════════════════════════════════════
+let harnessMode = true;   // true = 하네스(RAG), false = 바이브(bare)
+
+function toggleMode() {
+  harnessMode = !harnessMode;
+  const bar    = document.getElementById('mode-bar');
+  const badge  = document.getElementById('mode-badge');
+  const desc   = document.getElementById('mode-desc');
+  const track  = document.getElementById('toggle-track');
+  if (harnessMode) {
+    bar.className   = 'mode-bar harness';
+    badge.textContent = '하네스';
+    desc.textContent  = '임베딩 검색 → 근거 줄 → 답변 + 출처';
+    track.className = 'toggle-track on';
+  } else {
+    bar.className   = 'mode-bar vibe';
+    badge.textContent = '바이브';
+    desc.textContent  = '모델 단독 호출 — 근거·출처 없음';
+    track.className = 'toggle-track';
+  }
+  // 이전 답변 초기화
+  clearAll();
+}
+
+let busy = false;
+
+async function ask() {
+  if (busy) return;
+  const q = document.getElementById('q-input').value.trim();
+  if (!q) { document.getElementById('q-input').focus(); return; }
+
+  // UI 초기화
+  busy = true;
+  document.getElementById('ask-btn').disabled = true;
+  document.getElementById('answer-ph').style.display  = 'none';
+  document.getElementById('answer-box').className     = 'answer-box';
+  document.getElementById('sources-box').className    = 'sources-box';
+  document.getElementById('error-box').className      = 'error-box';
+  document.getElementById('progress').className       = 'progress on';
+
+  try {
+    // 백엔드(:8000)만 호출 — 11434 직접 호출 없음
+    const res = await fetch(`${BE}/api/aggchat`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ question: q, bare: !harnessMode }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`HTTP ${res.status}\n${errText}`);
+    }
+
+    const data = await res.json();
+
+    // 답변 표시 — 백엔드 answer 그대로 (재계산 없음)
+    const answerEl = document.getElementById('answer-box');
+    answerEl.textContent = data.answer ?? '(응답 없음)';
+    answerEl.className   = 'answer-box on';
+
+    // 출처 표시 — 하네스 모드일 때만 (바이브는 sources 없음)
+    const srcEl = document.getElementById('sources-box');
+    if (harnessMode && Array.isArray(data.sources) && data.sources.length) {
+      const rows = data.sources.map(s => {
+        const line  = typeof s === 'object' ? s.line  : s;
+        const score = typeof s === 'object' ? s.score : null;
+        const scoreHtml = score !== null
+          ? `<span class="source-score">(${score.toFixed(2)})</span>`
+          : '';
+        return `<div class="source-item">
+          <span class="source-line">${esc(line)}</span>${scoreHtml}
+        </div>`;
+      }).join('');
+      srcEl.innerHTML = `<div class="sources-label">출처</div>${rows}`;
+      srcEl.className = 'sources-box on';
+    }
+
+  } catch (e) {
+    const errEl = document.getElementById('error-box');
+    errEl.textContent = `⚠️ 오류\n\n${e.message}\n\n백엔드(${BE})가 실행 중인지 확인하세요.`;
+    errEl.className   = 'error-box on';
+    document.getElementById('answer-ph').style.display = '';
+  } finally {
+    document.getElementById('progress').className   = 'progress';
+    document.getElementById('ask-btn').disabled = false;
+    busy = false;
+    document.getElementById('q-input').focus();
+  }
+}
+
+// ═══════════════════════════════════════════
+// 두 모드 비교 — 병렬 호출
+// ═══════════════════════════════════════════
+async function compare() {
+  if (busy) return;
+  const q = document.getElementById('q-input').value.trim();
+  if (!q) { document.getElementById('q-input').focus(); return; }
+
+  busy = true;
+  document.getElementById('ask-btn').disabled  = true;
+  document.getElementById('cmp-btn').disabled  = true;
+
+  // 비교 카드 초기화 + 스피너
+  const spinner = '<div class="cmp-spinner"><span class="spin">⏳</span> 응답 대기 중…</div>';
+  document.getElementById('cmp-q-label').textContent      = `"${q}"`;
+  document.getElementById('cmp-vibe-answer').innerHTML    = spinner;
+  document.getElementById('cmp-harness-answer').innerHTML = spinner;
+  document.getElementById('cmp-harness-sources').style.display = 'none';
+  document.getElementById('cmp-card').className = 'cmp-card on';
+  // 카드로 스크롤
+  document.getElementById('cmp-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // 바이브·하네스 동시 호출
+  const call = (bare) => fetch(`${BE}/api/aggchat`, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify({ question: q, bare }),
+  }).then(r => r.ok ? r.json() : r.text().then(t => { throw new Error(`HTTP ${r.status}: ${t}`); }));
+
+  const [vibeRes, harnessRes] = await Promise.allSettled([call(true), call(false)]);
+
+  // 바이브 결과
+  const vibeEl = document.getElementById('cmp-vibe-answer');
+  if (vibeRes.status === 'fulfilled') {
+    vibeEl.textContent = vibeRes.value.answer ?? '(응답 없음)';
+  } else {
+    vibeEl.innerHTML = `<span style="color:#dc2626">⚠️ ${esc(vibeRes.reason.message)}</span>`;
+  }
+
+  // 하네스 결과
+  const harnessEl  = document.getElementById('cmp-harness-answer');
+  const harnesssrc = document.getElementById('cmp-harness-sources');
+  if (harnessRes.status === 'fulfilled') {
+    const d = harnessRes.value;
+    harnessEl.textContent = d.answer ?? '(응답 없음)';
+    if (Array.isArray(d.sources) && d.sources.length) {
+      const rows = d.sources.map(s => {
+        const line  = typeof s === 'object' ? s.line  : s;
+        const score = typeof s === 'object' ? s.score : null;
+        return `<div class="cmp-src-row">
+          <span>${esc(line)}</span>
+          ${score !== null ? `<span class="cmp-src-score">${score.toFixed(2)}</span>` : ''}
+        </div>`;
+      }).join('');
+      harnesssrc.innerHTML      = `<div class="cmp-src-label">출처</div>${rows}`;
+      harnesssrc.style.display  = '';
+    }
+  } else {
+    harnessEl.innerHTML = `<span style="color:#dc2626">⚠️ ${esc(harnessRes.reason.message)}</span>`;
+  }
+
+  busy = false;
+  document.getElementById('ask-btn').disabled = false;
+  document.getElementById('cmp-btn').disabled = false;
+}
+
+// ═══════════════════════════════════════════
+// 유틸
+// ═══════════════════════════════════════════
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function clearAll() {
+  document.getElementById('q-input').value          = '';
+  document.getElementById('answer-box').className   = 'answer-box';
+  document.getElementById('sources-box').className  = 'sources-box';
+  document.getElementById('error-box').className    = 'error-box';
+  document.getElementById('progress').className     = 'progress';
+  document.getElementById('answer-ph').style.display = '';
+  document.getElementById('q-input').focus();
+}
+
+async function copyAnswer() {
+  const t = document.getElementById('answer-box').textContent?.trim();
+  if (!t) { alert('복사할 답변이 없습니다.'); return; }
+  try {
+    await navigator.clipboard.writeText(t);
+    const btn = event.target;
+    const orig = btn.textContent;
+    btn.textContent = '✅ 복사됨';
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+  } catch { alert('클립보드 복사 실패'); }
+}
+
+// ═══════════════════════════════════════════
+// 시작
+// ═══════════════════════════════════════════
+checkHealth();
+</script>
+</body>
+</html>
