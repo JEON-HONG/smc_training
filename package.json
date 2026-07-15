@@ -1,0 +1,25 @@
+{
+  "name": "claude_workspace",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test":        "playwright test --config playwright.config.ts",
+    "test:report": "playwright show-report tests/report"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JEON-HONG/hospital_news.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/JEON-HONG/hospital_news/issues"
+  },
+  "homepage": "https://github.com/JEON-HONG/hospital_news#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.60.0"
+  }
+}

@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>계정 관리 — 삼성창원병원 진료통계</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  background:#F0F4F8;min-height:100vh;color:#1a1917;font-size:14px;
+}
+
+/* ── 상단 바 ── */
+.top-bar{
+  background:#fff;border-bottom:1px solid #E5E7EB;
+  padding:11px 24px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+}
+.top-bar .left{display:flex;align-items:center;gap:10px}
+.top-bar .site-title{font-size:15px;font-weight:600;color:#1a1917}
+.top-bar .badge{font-size:10px;padding:2px 9px;background:#FEF9C3;color:#92400E;border-radius:20px;font-weight:600;border:1px solid #FDE68A}
+.top-bar .right{display:flex;align-items:center;gap:10px}
+.top-bar .uname{font-size:12px;color:#6B7280}
+.btn-top{font-size:12px;padding:5px 14px;border:1px solid #D1D5DB;border-radius:5px;background:#fff;color:#374151;cursor:pointer;font-family:inherit;transition:background .12s}
+.btn-top:hover{background:#F9FAFB}
+.btn-top.danger{border-color:#FCA5A5;background:#FFF1F1;color:#B91C1C}
+.btn-top.danger:hover{background:#FEE2E2}
+
+/* ── 본문 ── */
+.main{max-width:780px;margin:0 auto;padding:28px 20px;display:flex;flex-direction:column;gap:20px}
+
+.page-hdr{display:flex;align-items:center;justify-content:space-between}
+.page-title{font-size:18px;font-weight:700;color:#1a1917}
+.page-desc{font-size:12px;color:#6B7280;margin-top:3px}
+
+/* ── 계정 목록 카드 ── */
+.card{background:#fff;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden}
+.card-hdr{
+  padding:14px 20px;border-bottom:1px solid #F3F4F6;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.card-title{font-size:13px;font-weight:600;color:#374151}
+.btn-add{
+  font-size:12px;padding:6px 16px;
+  background:#185FA5;color:#fff;border:none;border-radius:6px;
+  cursor:pointer;font-family:inherit;font-weight:500;transition:background .12s;
+  display:flex;align-items:center;gap:5px;
+}
+.btn-add:hover{background:#1050A0}
+
+/* ── 테이블 ── */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{
+  padding:9px 16px;background:#F9FAFB;border-bottom:1px solid #E5E7EB;
+  color:#6B7280;font-weight:500;text-align:left;white-space:nowrap;
+}
+td{padding:11px 16px;border-bottom:1px solid #F3F4F6;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#FAFAFA}
+.role-pill{font-size:11px;padding:2px 10px;border-radius:20px;font-weight:500;display:inline-block}
+.role-admin{background:#FEF9C3;color:#92400E;border:1px solid #FDE68A}
+.role-member{background:#EBF2FA;color:#185FA5;border:1px solid #BFDBFE}
+.td-actions{display:flex;gap:6px;align-items:center}
+
+.btn-action{
+  font-size:11px;padding:4px 12px;border-radius:4px;cursor:pointer;font-family:inherit;
+  border:1px solid #D1D5DB;background:#fff;color:#374151;transition:background .1s;
+}
+.btn-action:hover{background:#F3F4F6}
+.btn-action.pw{border-color:#A5B4FC;color:#4338CA;background:#EEF2FF}
+.btn-action.pw:hover{background:#E0E7FF}
+.btn-action.del{border-color:#FCA5A5;color:#B91C1C;background:#FFF1F1}
+.btn-action.del:hover{background:#FEE2E2}
+
+/* ── 패널 (슬라이드 인) ── */
+.panel-overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,0.25);z-index:400;
+}
+.panel-overlay.open{display:block}
+.panel{
+  position:fixed;top:0;right:0;height:100%;width:360px;max-width:95vw;
+  background:#fff;box-shadow:-4px 0 24px rgba(0,0,0,0.12);
+  display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .22s cubic-bezier(.4,0,.2,1);
+  z-index:401;
+}
+.panel-overlay.open .panel{transform:translateX(0)}
+.panel-hdr{
+  padding:18px 20px;border-bottom:1px solid #F3F4F6;
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.panel-title{font-size:15px;font-weight:600}
+.panel-close{background:none;border:none;cursor:pointer;font-size:20px;color:#9CA3AF;line-height:1;padding:2px}
+.panel-close:hover{color:#374151}
+.panel-body{flex:1;overflow-y:auto;padding:20px}
+
+/* ── 폼 ── */
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:6px}
+.form-group input,.form-group select{
+  width:100%;height:40px;padding:0 12px;
+  border:1px solid #D1D5DB;border-radius:6px;
+  background:#F9FAFB;color:#1a1917;font-size:13px;font-family:inherit;
+  outline:none;transition:border-color .15s,box-shadow .15s;
+}
+.form-group input:focus,.form-group select:focus{
+  border-color:#185FA5;box-shadow:0 0 0 3px rgba(24,95,165,0.10);background:#fff;
+}
+.form-group input:disabled{opacity:0.5;cursor:not-allowed}
+.form-hint{font-size:11px;color:#9CA3AF;margin-top:4px}
+
+.panel-footer{
+  padding:16px 20px;border-top:1px solid #F3F4F6;
+  display:flex;gap:8px;justify-content:flex-end;flex-shrink:0;
+}
+.btn-cancel{
+  font-size:13px;padding:8px 20px;border:1px solid #D1D5DB;border-radius:6px;
+  background:#fff;color:#374151;cursor:pointer;font-family:inherit;
+}
+.btn-cancel:hover{background:#F9FAFB}
+.btn-submit{
+  font-size:13px;padding:8px 20px;border:none;border-radius:6px;
+  background:#185FA5;color:#fff;cursor:pointer;font-family:inherit;font-weight:500;
+  transition:background .12s;
+}
+.btn-submit:hover{background:#1050A0}
+.btn-submit:disabled{background:#93B9D8;cursor:not-allowed}
+
+/* ── 구분선 ── */
+.divider{height:1px;background:#F3F4F6;margin:18px 0}
+
+/* ── 토스트 ── */
+.toast{
+  position:fixed;bottom:28px;right:28px;
+  padding:12px 20px;border-radius:8px;font-size:13px;font-weight:500;
+  display:none;z-index:999;box-shadow:0 4px 16px rgba(0,0,0,0.12);
+}
+.toast.ok{background:#F0FDF4;border:1px solid #86EFAC;color:#15803D}
+.toast.err{background:#FFF1F1;border:1px solid #FCA5A5;color:#B91C1C}
+.toast.show{display:block}
+
+/* ── 확인 모달 ── */
+.confirm-overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,0.30);z-index:600;
+  align-items:center;justify-content:center;
+}
+.confirm-overlay.open{display:flex}
+.confirm-box{
+  background:#fff;border-radius:10px;padding:24px;width:100%;max-width:340px;
+  box-shadow:0 8px 32px rgba(0,0,0,0.15);
+}
+.confirm-title{font-size:15px;font-weight:600;margin-bottom:8px}
+.confirm-msg{font-size:13px;color:#4B5563;line-height:1.6;margin-bottom:20px}
+.confirm-actions{display:flex;gap:8px;justify-content:flex-end}
+.btn-confirm-ok{
+  font-size:13px;padding:7px 18px;border:none;border-radius:6px;
+  background:#B91C1C;color:#fff;cursor:pointer;font-family:inherit;font-weight:500;
+}
+.btn-confirm-ok:hover{background:#991B1B}
+
+.empty-row td{text-align:center;padding:32px;color:#9CA3AF;font-size:13px}
+</style>
+</head>
+<body>
+
+<!-- 상단 바 -->
+<div class="top-bar">
+  <div class="left">
+    <span class="site-title">삼성창원병원 진료통계</span>
+    <span class="badge">관리자</span>
+  </div>
+  <div class="right">
+    <span class="uname" id="userName"></span>
+    <button class="btn-top" onclick="window.location.href='admin.html'">← 관리자 홈</button>
+    <button class="btn-top danger" onclick="doLogout()">로그아웃</button>
+  </div>
+</div>
+
+<!-- 본문 -->
+<div class="main">
+  <div class="page-hdr">
+    <div>
+      <div class="page-title">계정 관리</div>
+      <div class="page-desc">접속 허가 계정을 추가·삭제하고 비밀번호를 변경합니다</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <span class="card-title">등록된 계정</span>
+      <button class="btn-add" onclick="openAddPanel()">＋ 계정 추가</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>아이디</th>
+            <th>이름</th>
+            <th>역할</th>
+            <th>작업</th>
+          </tr>
+        </thead>
+        <tbody id="userTable">
+          <tr class="empty-row"><td colspan="4">불러오는 중…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ── 계정 추가 패널 ── -->
+<div class="panel-overlay" id="addOverlay" onclick="closePanel('addOverlay')">
+  <div class="panel" onclick="event.stopPropagation()">
+    <div class="panel-hdr">
+      <span class="panel-title">계정 추가</span>
+      <button class="panel-close" onclick="closePanel('addOverlay')">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="form-group">
+        <label>아이디 <span style="color:#B91C1C">*</span></label>
+        <input type="text" id="addUid" placeholder="영문·숫자 조합">
+        <div class="form-hint">로그인 시 사용하는 아이디입니다</div>
+      </div>
+      <div class="form-group">
+        <label>이름 <span style="color:#B91C1C">*</span></label>
+        <input type="text" id="addName" placeholder="실명">
+      </div>
+      <div class="form-group">
+        <label>역할</label>
+        <select id="addRole">
+          <option value="member">부서원</option>
+          <option value="admin">부서장 (관리자)</option>
+        </select>
+      </div>
+      <div class="divider"></div>
+      <div class="form-group">
+        <label>초기 비밀번호 <span style="color:#B91C1C">*</span></label>
+        <input type="password" id="addPw" placeholder="초기 비밀번호 설정">
+        <div class="form-hint">최초 로그인 후 변경을 권장합니다</div>
+      </div>
+      <div class="form-group">
+        <label>비밀번호 확인 <span style="color:#B91C1C">*</span></label>
+        <input type="password" id="addPw2" placeholder="비밀번호 재입력">
+      </div>
+    </div>
+    <div class="panel-footer">
+      <button class="btn-cancel" onclick="closePanel('addOverlay')">취소</button>
+      <button class="btn-submit" id="addSubmitBtn" onclick="submitAdd()">계정 추가</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 비밀번호 변경 패널 ── -->
+<div class="panel-overlay" id="pwOverlay" onclick="closePanel('pwOverlay')">
+  <div class="panel" onclick="event.stopPropagation()">
+    <div class="panel-hdr">
+      <span class="panel-title">비밀번호 변경</span>
+      <button class="panel-close" onclick="closePanel('pwOverlay')">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="form-group">
+        <label>아이디</label>
+        <input type="text" id="pwUidDisp" disabled>
+      </div>
+      <div class="form-group">
+        <label>이름</label>
+        <input type="text" id="pwNameDisp" disabled>
+      </div>
+      <input type="hidden" id="pwUid">
+      <div class="divider"></div>
+      <div class="form-group">
+        <label>새 비밀번호 <span style="color:#B91C1C">*</span></label>
+        <input type="password" id="newPw" placeholder="새 비밀번호 입력">
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호 확인 <span style="color:#B91C1C">*</span></label>
+        <input type="password" id="newPw2" placeholder="새 비밀번호 재입력">
+      </div>
+    </div>
+    <div class="panel-footer">
+      <button class="btn-cancel" onclick="closePanel('pwOverlay')">취소</button>
+      <button class="btn-submit" id="pwSubmitBtn" onclick="submitPw()">변경 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 삭제 확인 모달 ── -->
+<div class="confirm-overlay" id="delConfirm">
+  <div class="confirm-box">
+    <div class="confirm-title">계정 삭제</div>
+    <div class="confirm-msg" id="delConfirmMsg"></div>
+    <div class="confirm-actions">
+      <button class="btn-cancel" onclick="closeConfirm()">취소</button>
+      <button class="btn-confirm-ok" id="delConfirmOk">삭제</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var BE = 'http://127.0.0.1:8000';
+var _tok  = localStorage.getItem('auth_token');
+var _role = localStorage.getItem('auth_role');
+var _name = localStorage.getItem('auth_name');
+
+// ── 권한 체크 ──
+(function(){
+  if(!_tok){ window.location.replace('login.html'); return; }
+  if(_role !== 'admin'){ window.location.replace('stat_dashboard.html'); return; }
+  document.getElementById('userName').textContent = _name + ' (관리자)';
+  loadUsers();
+})();
+
+function authHdr(){ return {'Content-Type':'application/json','Authorization':'Bearer '+_tok}; }
+
+// ── 계정 목록 ──
+async function loadUsers(){
+  var tb = document.getElementById('userTable');
+  try{
+    var r = await fetch(BE+'/api/admin/users',{headers:authHdr()});
+    if(!r.ok) throw new Error();
+    var users = await r.json();
+    if(!users.length){
+      tb.innerHTML='<tr class="empty-row"><td colspan="4">등록된 계정이 없습니다</td></tr>';
+      return;
+    }
+    tb.innerHTML = '';
+    users.forEach(function(u){
+      var rolePill = u.role==='admin'
+        ? '<span class="role-pill role-admin">부서장</span>'
+        : '<span class="role-pill role-member">부서원</span>';
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>'+esc(u.username)+'</td>'+
+        '<td>'+esc(u.name)+'</td>'+
+        '<td>'+rolePill+'</td>'+
+        '<td><div class="td-actions">'+
+          '<button class="btn-action pw" onclick="openPwPanel(\''+esc(u.username)+'\',\''+esc(u.name)+'\')">비밀번호 변경</button>'+
+          '<button class="btn-action del" onclick="confirmDelete(\''+esc(u.username)+'\',\''+esc(u.name)+'\')">삭제</button>'+
+        '</div></td>';
+      tb.appendChild(tr);
+    });
+  }catch(e){
+    tb.innerHTML='<tr class="empty-row"><td colspan="4">목록을 불러오지 못했습니다</td></tr>';
+    toast('계정 목록 조회 실패','err');
+  }
+}
+
+// ── 계정 추가 패널 ──
+function openAddPanel(){
+  ['addUid','addName','addPw','addPw2'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('addRole').value='member';
+  openPanel('addOverlay');
+  setTimeout(function(){ document.getElementById('addUid').focus(); },80);
+}
+
+async function submitAdd(){
+  var uid  = document.getElementById('addUid').value.trim();
+  var name = document.getElementById('addName').value.trim();
+  var role = document.getElementById('addRole').value;
+  var pw   = document.getElementById('addPw').value;
+  var pw2  = document.getElementById('addPw2').value;
+  if(!uid||!name||!pw||!pw2){ toast('모든 항목을 입력하세요','err'); return; }
+  if(pw !== pw2){ toast('비밀번호가 일치하지 않습니다','err'); return; }
+  var btn = document.getElementById('addSubmitBtn');
+  btn.disabled=true; btn.textContent='추가 중…';
+  try{
+    var r = await fetch(BE+'/api/admin/users',{
+      method:'POST',headers:authHdr(),
+      body:JSON.stringify({username:uid,name:name,role:role,password:pw})
+    });
+    var d = await r.json();
+    if(!r.ok){ toast(d.detail||'추가 실패','err'); return; }
+    toast(name+' 님 계정이 추가됐습니다','ok');
+    closePanel('addOverlay');
+    loadUsers();
+  }catch(e){ toast('서버 오류','err'); }
+  finally{ btn.disabled=false; btn.textContent='계정 추가'; }
+}
+
+// ── 비밀번호 변경 패널 ──
+function openPwPanel(uid, name){
+  document.getElementById('pwUid').value     = uid;
+  document.getElementById('pwUidDisp').value = uid;
+  document.getElementById('pwNameDisp').value= name;
+  document.getElementById('newPw').value     = '';
+  document.getElementById('newPw2').value    = '';
+  openPanel('pwOverlay');
+  setTimeout(function(){ document.getElementById('newPw').focus(); },80);
+}
+
+async function submitPw(){
+  var uid = document.getElementById('pwUid').value;
+  var pw  = document.getElementById('newPw').value;
+  var pw2 = document.getElementById('newPw2').value;
+  if(!pw||!pw2){ toast('새 비밀번호를 입력하세요','err'); return; }
+  if(pw !== pw2){ toast('비밀번호가 일치하지 않습니다','err'); return; }
+  var btn = document.getElementById('pwSubmitBtn');
+  btn.disabled=true; btn.textContent='저장 중…';
+  try{
+    var r = await fetch(BE+'/api/admin/users/'+encodeURIComponent(uid),{
+      method:'PUT',headers:authHdr(),
+      body:JSON.stringify({password:pw})
+    });
+    var d = await r.json();
+    if(!r.ok){ toast(d.detail||'변경 실패','err'); return; }
+    toast('비밀번호가 변경됐습니다','ok');
+    closePanel('pwOverlay');
+  }catch(e){ toast('서버 오류','err'); }
+  finally{ btn.disabled=false; btn.textContent='변경 저장'; }
+}
+
+// ── 계정 삭제 확인 ──
+var _deleteTarget = null;
+function confirmDelete(uid, name){
+  _deleteTarget = uid;
+  document.getElementById('delConfirmMsg').textContent =
+    '"' + name + '" (' + uid + ') 계정을 삭제하면 복구할 수 없습니다. 계속하시겠습니까?';
+  document.getElementById('delConfirmOk').onclick = doDelete;
+  document.getElementById('delConfirm').classList.add('open');
+}
+function closeConfirm(){ document.getElementById('delConfirm').classList.remove('open'); }
+
+async function doDelete(){
+  if(!_deleteTarget) return;
+  closeConfirm();
+  try{
+    var r = await fetch(BE+'/api/admin/users/'+encodeURIComponent(_deleteTarget),{
+      method:'DELETE',headers:authHdr()
+    });
+    var d = await r.json();
+    if(!r.ok){ toast(d.detail||'삭제 실패','err'); return; }
+    toast('계정이 삭제됐습니다','ok');
+    loadUsers();
+  }catch(e){ toast('서버 오류','err'); }
+  _deleteTarget = null;
+}
+
+// ── 패널 열기/닫기 ──
+function openPanel(id){ document.getElementById(id).classList.add('open'); }
+function closePanel(id){ document.getElementById(id).classList.remove('open'); }
+
+// ── 로그아웃 ──
+function doLogout(){
+  ['auth_token','auth_name','auth_role'].forEach(function(k){ localStorage.removeItem(k); });
+  window.location.replace('login.html');
+}
+
+// ── 유틸 ──
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function toast(msg,type){
+  var el=document.getElementById('toast');
+  el.textContent=msg; el.className='toast '+type+' show';
+  clearTimeout(el._t); el._t=setTimeout(function(){ el.classList.remove('show'); },3000);
+}
+</script>
+</body>
+</html>

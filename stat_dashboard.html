@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>삼성창원병원 진료통계 대시보드</title>
+<style>
+:root{
+  --bg0:#ffffff;--bg1:#F5F7FA;--bg2:#EEF2F7;
+  --tx0:#1a1917;--tx1:#6B7280;
+  --bd0:rgba(0,0,0,0.07);--bd1:rgba(0,0,0,0.13);
+  --font:-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg2);font-size:14px;color:var(--tx0)}
+.top-bar{background:var(--bg0);border-bottom:0.5px solid var(--bd0);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.top-bar .title{font-size:15px;font-weight:500}
+.top-bar .subtitle{font-size:12px;color:var(--tx1)}
+.filter-bar{background:var(--bg0);border-bottom:0.5px solid var(--bd0);padding:8px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.filter-bar label{font-size:12px;color:var(--tx1);white-space:nowrap}
+.filter-bar input,.filter-bar select{font-size:13px;padding:4px 8px;border:0.5px solid var(--bd1);border-radius:4px;background:var(--bg1);color:var(--tx0);height:30px;font-family:var(--font)}
+.filter-bar button{font-size:12px;padding:4px 14px;border:0.5px solid var(--bd1);border-radius:4px;background:var(--bg0);color:var(--tx0);cursor:pointer;height:30px;font-family:var(--font)}
+.filter-bar button.apply{background:#185FA5;color:#fff;border-color:#185FA5}
+.tabs{display:flex;border-bottom:0.5px solid var(--bd0);background:var(--bg0);padding:0 20px;position:sticky;top:44px;z-index:99}
+.tab{padding:10px 20px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;color:var(--tx1);white-space:nowrap}
+.tab.active{border-bottom:2px solid #185FA5;color:#185FA5;font-weight:500}
+.main{padding:16px 20px;display:flex;flex-direction:column;gap:14px;max-width:1400px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}}
+.card{background:var(--bg0);border:0.5px solid var(--bd0);border-radius:6px;padding:12px 14px}
+.card .lbl{font-size:11px;color:var(--tx1);margin-bottom:4px}
+.card .val{font-size:20px;font-weight:500}
+.card .sub{font-size:11px;color:var(--tx1);margin-top:3px}
+.blue .val{color:#185FA5}.green .val{color:#3B6D11}.amber .val{color:#854F0B}.red .val{color:#A32D2D}
+.purple .val{color:#6B3FA0}.teal .val{color:#1A7B74}.orange .val{color:#9E4F00}.gray .val{color:#666}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:800px){.row2{grid-template-columns:1fr}}
+.panel{background:var(--bg0);border:0.5px solid var(--bd0);border-radius:6px;padding:14px}
+.chart-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+.panel-title{font-size:11px;font-weight:500;color:var(--tx1);text-transform:uppercase;letter-spacing:0.05em;white-space:nowrap}
+.cbtns{display:flex;gap:2px;flex-shrink:0}
+.cbtn{font-size:9px;padding:0 4px;border-radius:2px;border:0.5px solid var(--bd1);background:transparent;color:var(--tx1);cursor:pointer;white-space:nowrap;line-height:16px;height:16px;transition:all .12s;font-family:var(--font)}
+.cbtn.on{background:#185FA5;color:#fff;border-color:#185FA5}
+.chart-divider{border:none;border-top:0.5px solid var(--bd0);margin:12px 0}
+.chart-area{width:100%}
+.legend{display:flex;gap:12px;margin-top:4px}
+.legend span{font-size:10px;color:var(--tx1);display:flex;align-items:center;gap:4px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;transition:background .2s;flex-shrink:0}
+.ow{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:6px 10px;background:var(--bg1);border-bottom:0.5px solid var(--bd0);color:var(--tx1);font-weight:500;white-space:nowrap;text-align:center}
+td{padding:5px 6px;border-bottom:0.5px solid var(--bd0);text-align:center}
+td:first-child{text-align:left;padding:5px 10px;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg1)}
+.n{display:inline-block;text-align:right;min-width:58px;font-variant-numeric:tabular-nums}
+.ns{display:inline-block;text-align:right;min-width:40px;font-variant-numeric:tabular-nums}
+.muted{color:var(--tx1)}
+.tab-section{display:none}.tab-section.active{display:flex;flex-direction:column;gap:14px}
+/* 챗봇 */
+.fab{position:fixed;bottom:24px;right:24px;width:52px;height:52px;border-radius:50%;background:#185FA5;color:#fff;border:none;cursor:pointer;font-size:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 14px rgba(24,95,165,.4);z-index:1000;transition:transform .15s}
+.fab:hover{transform:scale(1.06)}
+.chat-panel{position:fixed;bottom:88px;right:24px;width:430px;background:var(--bg0);border:0.5px solid var(--bd1);border-radius:14px;display:none;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.18);z-index:1000;max-height:calc(100vh - 120px)}
+.chat-panel.open{display:flex}
+.chat-header{padding:13px 16px;border-bottom:0.5px solid var(--bd0);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.chat-header .htitle{font-size:14px;font-weight:600;display:flex;align-items:center;gap:7px}
+.chat-header .hbadge{font-size:10px;font-weight:500;padding:2px 8px;border-radius:20px;background:#EEF4FF;color:#185FA5}
+.chat-header button{background:none;border:none;cursor:pointer;color:var(--tx1);font-size:18px;line-height:1}
+.seg-wrap{padding:10px 14px;border-bottom:0.5px solid var(--bd0);flex-shrink:0}
+.seg-track{display:flex;background:var(--bg1);border-radius:9px;padding:3px;gap:2px}
+.seg-btn{flex:1;font-size:12px;font-weight:500;padding:6px 4px;border:none;border-radius:7px;cursor:pointer;background:transparent;color:var(--tx1);transition:all .18s;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-family:var(--font)}
+.seg-btn.on{background:var(--bg0);color:#185FA5;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.seg-desc{font-size:10px;color:var(--tx1);margin-top:6px;padding:0 2px;min-height:14px}
+.chat-body{padding:12px 14px;height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;flex:1;min-height:0}
+.bubble{padding:9px 12px;border-radius:10px;font-size:13px;max-width:88%;line-height:1.55;word-break:break-word}
+.bubble.user{background:#185FA5;color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+.bubble.bot{background:var(--bg1);align-self:flex-start;border-bottom-left-radius:3px}
+.bubble.bot.streaming::after{content:'▌';animation:blink .7s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.chat-src{font-size:10px;color:var(--tx1);padding:4px 14px 6px;display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;border-top:0.5px solid var(--bd0);min-height:28px;visibility:visible;flex-shrink:0}
+.chat-input-row{display:flex;gap:7px;padding:10px 12px;border-top:0.5px solid var(--bd0);flex-shrink:0}
+.chat-input-row input{flex:1;font-size:13px;padding:7px 11px;border:0.5px solid var(--bd1);border-radius:8px;background:var(--bg1);color:var(--tx0);outline:none;font-family:var(--font)}
+.chat-input-row input:focus{border-color:#185FA5}
+.chat-input-row button{font-size:12px;padding:7px 15px;border:none;border-radius:8px;background:#185FA5;color:#fff;cursor:pointer;font-weight:500;font-family:var(--font)}
+.chat-guide{padding:9px 14px 11px;border-top:0.5px solid var(--bd0);background:var(--bg1);flex-shrink:0}
+.guide-title{font-size:10px;font-weight:600;color:var(--tx1);margin-bottom:6px;letter-spacing:0.04em;text-transform:uppercase}
+.guide-row{display:flex;align-items:flex-start;gap:7px;margin-bottom:4px;font-size:10.5px;color:var(--tx1);line-height:1.4}
+.guide-row:last-child{margin-bottom:0}
+.gbadge{font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap;flex-shrink:0;margin-top:1px}
+.gbadge.h{background:#EEF4FF;color:#185FA5}.gbadge.v{background:#EDFAF4;color:#1A7B5A}.gbadge.t{background:#FFF8EC;color:#9E4F00}
+#tip{position:fixed;display:none;background:rgba(20,20,18,.85);color:#fff;font-size:11px;padding:4px 10px;border-radius:5px;pointer-events:none;z-index:9999;white-space:nowrap;font-family:var(--font)}
+</style>
+</head>
+<body>
+<div id="tip"></div>
+
+<div class="top-bar">
+  <div>
+    <div class="title">성균관대학교 삼성창원병원 진료통계 대시보드</div>
+    <div class="subtitle">Sungkyunkwan University Samsung Changwon Hospital</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="authUserName" style="font-size:12px;color:var(--tx1)"></span>
+    <button id="adminBtn" onclick="window.location.href='admin.html'"
+      style="display:none;font-size:11px;padding:3px 10px;border:0.5px solid var(--bd1);border-radius:4px;background:#FFF3CD;color:#856404;cursor:pointer;font-family:var(--font)">관리자</button>
+    <button onclick="doLogout()"
+      style="font-size:11px;padding:3px 10px;border:0.5px solid var(--bd1);border-radius:4px;background:var(--bg1);color:var(--tx0);cursor:pointer;font-family:var(--font)">로그아웃</button>
+    <div style="font-size:12px;color:var(--tx1)">최종 갱신: 2026-06-30</div>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <label>기간</label>
+  <input type="date" value="2026-01-01" style="width:128px">
+  <span style="font-size:12px;color:var(--tx1)">~</span>
+  <input type="date" value="2026-06-30" style="width:128px">
+  <label>진료과</label>
+  <select id="dept-select" style="width:160px" onchange="applyFilter(this.value)">
+    <option value="전체">전체</option>
+    <option value="소화기내과">소화기내과</option>
+    <option value="순환기내과">순환기내과</option>
+    <option value="호흡기내과">호흡기내과</option>
+    <option value="내분비내과">내분비내과</option>
+    <option value="신장내과">신장내과</option>
+    <option value="류마티스내과">류마티스내과</option>
+    <option value="감염내과">감염내과</option>
+    <option value="외과">외과</option>
+    <option value="심장혈관흉부외과">심장혈관흉부외과</option>
+    <option value="신경외과">신경외과</option>
+    <option value="정형외과">정형외과</option>
+  </select>
+  <button class="apply" onclick="applyFilter(document.getElementById('dept-select').value)">조회</button>
+  <button onclick="document.getElementById('dept-select').value='전체';applyFilter('전체')">초기화</button>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="sw(0)">입원</div>
+  <div class="tab" onclick="sw(1)">외래</div>
+</div>
+
+<div class="main">
+
+<!-- ══ 입원 탭 ══ -->
+<div id="t0" class="tab-section active">
+  <div class="cards">
+    <div class="card blue"  id="card-cen"><div class="lbl">재원환자 (전체)</div><div class="val" id="v-cen">139,623</div><div class="sub" id="s-cen">외래경유 56,620 · 응급경유 84,653</div></div>
+    <div class="card green" id="card-adm"><div class="lbl">실입원 (전체)</div><div class="val" id="v-adm">174,668</div><div class="sub" id="s-adm">외래경유 64,286 · 응급경유 112,032</div></div>
+    <div class="card amber" id="card-dis"><div class="lbl">실퇴원 (전체)</div><div class="val" id="v-dis">103,681</div><div class="sub" id="s-dis">외래경유 40,772 · 응급경유 64,559</div></div>
+    <div class="card red"   id="card-sur"><div class="lbl">수술건수 (전체)</div><div class="val" id="v-sur">210,924</div><div class="sub" id="s-sur">일반 114,053 · DSC 42,709 · 로봇 57,462</div></div>
+  </div>
+  <div class="row2">
+    <div class="panel">
+      <div class="chart-hdr">
+        <span class="panel-title" id="ct0">6월 일별 실입원 추이 (30일)</span>
+        <div class="cbtns">
+          <button class="cbtn"    data-chart="inp" data-metric="cen" onclick="switchMetric('inp','cen')">재원</button>
+          <button class="cbtn on" data-chart="inp" data-metric="adm" onclick="switchMetric('inp','adm')">실입원</button>
+          <button class="cbtn"    data-chart="inp" data-metric="dis" onclick="switchMetric('inp','dis')">실퇴원</button>
+          <button class="cbtn"    data-chart="inp" data-metric="sur" onclick="switchMetric('inp','sur')">수술</button>
+        </div>
+      </div>
+      <div class="chart-area" id="ca0"></div>
+      <div class="legend"><span><span class="dot" id="ld0" style="background:#185FA5"></span><span id="lt0">실입원</span></span><span><span class="dot" style="background:#BFBDB6"></span>주말</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title" style="margin-bottom:10px">진료과별 수술 현황 (1~6월 합계)</div>
+      <div class="ow"><table>
+        <thead><tr><th>진료과</th><th>전체</th><th>일반</th><th>DSC</th><th>로봇</th></tr></thead>
+        <tbody id="tbody-sur"></tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-title" style="margin-bottom:10px">진료과별 입원 상세 (1~6월 합계)</div>
+    <div class="ow"><table>
+      <thead>
+        <tr><th rowspan="2">진료과</th><th colspan="3">재원환자</th><th colspan="3">실입원</th><th colspan="3">실퇴원</th></tr>
+        <tr><th>전체</th><th>외래경유</th><th>응급경유</th><th>전체</th><th>외래경유</th><th>응급경유</th><th>전체</th><th>외래경유</th><th>응급경유</th></tr>
+      </thead>
+      <tbody id="tbody-inp"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ══ 외래 탭 ══ -->
+<div id="t1" class="tab-section">
+  <div class="cards">
+    <div class="card blue"  id="card-all"><div class="lbl">외래환자 (전체)</div><div class="val" id="v-all">108,882</div><div class="sub" id="s-all">조회기간 합계 (1~6월)</div></div>
+    <div class="card green" id="card-nw" ><div class="lbl">신환</div><div class="val" id="v-nw">15,227</div><div class="sub" id="s-nw">신환율 14.0%</div></div>
+    <div class="card amber" id="card-fst"><div class="lbl">과초진</div><div class="val" id="v-fst">22,872</div><div class="sub" id="s-fst">과초진율 21.0%</div></div>
+    <div class="card red"   id="card-rev"><div class="lbl">재진</div><div class="val" id="v-rev">38,205</div><div class="sub" id="s-rev">재진율 35.1%</div></div>
+  </div>
+  <div class="cards">
+    <div class="card purple" id="card-unit"><div class="lbl">UNIT (전체)</div><div class="val" id="v-unit">2,924</div><div class="sub" id="s-unit">오전 37 · 오후 2,887</div></div>
+    <div class="card teal"   id="card-capa"><div class="lbl">CAPA (전체)</div><div class="val" id="v-capa">59,730</div><div class="sub" id="s-capa">오전 990 · 오후 58,740</div></div>
+    <div class="card orange" id="card-uavg"><div class="lbl">평균 일일 UNIT</div><div class="val" id="v-uavg">16.2</div><div class="sub" id="s-uavg">UNIT ÷ 181일</div></div>
+    <div class="card gray"   id="card-cavg"><div class="lbl">평균 일일 CAPA</div><div class="val" id="v-cavg">330</div><div class="sub" id="s-cavg">CAPA ÷ 181일</div></div>
+  </div>
+  <div class="row2">
+    <div class="panel">
+      <div class="chart-hdr">
+        <span class="panel-title" id="ct1">6월 일별 외래 추이 (30일)</span>
+        <div class="cbtns">
+          <button class="cbtn on" data-chart="out" data-metric="all" onclick="switchMetric('out','all')">외래</button>
+          <button class="cbtn"    data-chart="out" data-metric="new" onclick="switchMetric('out','new')">신환</button>
+          <button class="cbtn"    data-chart="out" data-metric="fst" onclick="switchMetric('out','fst')">과초진</button>
+          <button class="cbtn"    data-chart="out" data-metric="rev" onclick="switchMetric('out','rev')">재진</button>
+        </div>
+      </div>
+      <div class="chart-area" id="ca1"></div>
+      <div class="legend"><span><span class="dot" id="ld1" style="background:#2E9E7A"></span><span id="lt1">외래</span></span><span><span class="dot" style="background:#BFBDB6"></span>주말</span></div>
+      <hr class="chart-divider">
+      <div class="chart-hdr">
+        <span class="panel-title" id="ct2">6월 일별 UNIT 수 (30일)</span>
+        <div class="cbtns">
+          <button class="cbtn on" data-chart="unt" data-metric="unit" onclick="switchMetric('unt','unit')">UNIT</button>
+          <button class="cbtn"    data-chart="unt" data-metric="capa" onclick="switchMetric('unt','capa')">CAPA</button>
+        </div>
+      </div>
+      <div class="chart-area" id="ca2"></div>
+      <div class="legend"><span><span class="dot" id="ld2" style="background:#C48A00"></span><span id="lt2">UNIT 수</span></span><span><span class="dot" style="background:#BFBDB6"></span>주말(휴진)</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title" style="margin-bottom:10px">진료과별 UNIT · CAPA (1~6월 합계)</div>
+      <div class="ow"><table>
+        <thead><tr><th rowspan="2">진료과</th><th colspan="3">UNIT</th><th colspan="3">CAPA</th></tr>
+        <tr><th>전체</th><th>오전</th><th>오후</th><th>전체</th><th>오전</th><th>오후</th></tr></thead>
+        <tbody id="tbody-uc"></tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-title" style="margin-bottom:10px">진료과별 외래 상세 (1~6월 합계)</div>
+    <div class="ow"><table>
+      <thead>
+        <tr><th rowspan="2">진료과</th><th colspan="5">외래환자수</th><th colspan="3">예약</th></tr>
+        <tr><th>전체</th><th>신환</th><th>과초진</th><th>재초진</th><th>재진</th><th>전체</th><th>예약</th><th>당접</th></tr>
+      </thead>
+      <tbody id="tbody-out"></tbody>
+    </table></div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<!-- ══ 챗봇 ══ -->
+<button class="fab" onclick="toggleChat()" title="AI 챗봇">🤖</button>
+<div class="chat-panel" id="cp">
+  <div class="chat-header">
+    <div class="htitle">🤖 진료통계 챗봇 <span class="hbadge" id="hbadge">하네스</span></div>
+    <button onclick="toggleChat()">✕</button>
+  </div>
+  <div class="seg-wrap">
+    <div class="seg-track">
+      <button class="seg-btn on" id="bh" onclick="setMode('harness')">🔒 하네스</button>
+      <button class="seg-btn"    id="bv" onclick="setMode('vibe')">💬 바이브</button>
+      <button class="seg-btn"    id="bt" onclick="setMode('table')">📊 표형식</button>
+    </div>
+    <div class="seg-desc" id="seg-desc">수치 근거 기반 답변 · 출처 표시</div>
+  </div>
+  <div class="chat-body" id="cb">
+    <div class="bubble bot">안녕하세요! 진료통계에 대해 무엇이든 물어보세요.<br><small style="color:var(--tx1)">백엔드(127.0.0.1:8000)가 실행 중이어야 AI 답변이 동작합니다.</small></div>
+  </div>
+  <div class="chat-src" id="cs"></div>
+  <div class="chat-input-row">
+    <input type="text" placeholder="질문을 입력하세요…" id="cq" onkeydown="if(event.key==='Enter'&&!event.isComposing)sd()">
+    <button onclick="sd()" id="send-btn">전송</button>
+  </div>
+  <div class="chat-guide">
+    <div class="guide-title">답변 모드 안내</div>
+    <div class="guide-row"><span class="gbadge h">하네스</span>데이터 근거 기반 수치 답변 · 출처 자동 표시</div>
+    <div class="guide-row"><span class="gbadge v">바이브</span>근거 제한 없이 자유로운 해석·설명 가능</div>
+    <div class="guide-row"><span class="gbadge t">표형식</span>여러 지표를 한눈에 표로 비교 출력</div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════
+   데이터 스토어
+══════════════════════════════════════ */
+var DEPTS=['소화기내과','순환기내과','호흡기내과','내분비내과','신장내과','류마티스내과','감염내과','외과','심장혈관흉부외과','신경외과','정형외과'];
+
+/* 수술 현황 [전체, 일반, DSC, 로봇] */
+var SUR={
+  '소화기내과':      [18500,9900,3600,5000],
+  '순환기내과':      [18200,9700,3550,4950],
+  '호흡기내과':      [17800,9500,3450,4850],
+  '내분비내과':      [18400,9850,3600,4950],
+  '신장내과':        [18000,9650,3500,4850],
+  '류마티스내과':    [18470,11325,3557,3588],
+  '감염내과':        [19643,10661,3962,5020],
+  '외과':            [19858,10570,4251,5037],
+  '심장혈관흉부외과':[20369,10823,4235,5311],
+  '신경외과':        [20531,10853,4370,5308],
+  '정형외과':        [21153,11221,4634,5298]
+};
+
+/* 입원 상세 [재원전체, 재원외래, 재원응급, 실입전체, 실입외래, 실입응급, 퇴원전체, 퇴원외래, 퇴원응급] */
+var INP={
+  '소화기내과':      [11099,4210,6889,14415,5441,8974,8178,3094,5084],
+  '순환기내과':      [11271,4474,6827,14874,5621,9253,8275,3128,5147],
+  '호흡기내과':      [12800,5100,7700,15500,5850,9650,9200,3480,5720],
+  '내분비내과':      [13500,5380,8120,16300,6160,10140,9700,3670,6030],
+  '신장내과':        [14200,5650,8550,17100,6460,10640,10200,3860,6340],
+  '류마티스내과':    [15100,6000,9100,18200,6870,11330,10800,4085,6715],
+  '감염내과':        [13400,5300,8100,16200,6120,10080,9600,3630,5970],
+  '외과':            [13313,5380,8143,16382,6190,10192,9757,3689,6068],
+  '심장혈관흉부외과':[16963,6831,10132,20623,7756,12867,12281,4738,7543],
+  '신경외과':        [13925,5848,8347,16871,6377,10494,10565,3995,6570],
+  '정형외과':        [14352,6077,8575,17143,6480,10663,10799,4083,6716]
+};
+
+/* 외래 상세 [전체, 신환, 과초진, 재초진, 재진, 예약전체, 예약, 당접] */
+var OUT={
+  '소화기내과':      [14556,2762,3536,3451,4807,11720,8254,3466],
+  '순환기내과':      [13638,2504,3219,3317,4598,10984,7731,3253],
+  '호흡기내과':      [12775,2226,2946,3303,4300,10286,7241,3045],
+  '내분비내과':      [11799,1922,2697,3197,3983,9502,6688,2814],
+  '신장내과':        [10794,1646,2340,3052,3756,8690,6117,2573],
+  '류마티스내과':    [9995,1349,2083,2980,3583,8047,5662,2385],
+  '감염내과':        [8856,1074,1756,2852,3174,7129,5017,2112],
+  '외과':            [7954,793,1512,2789,2860,6402,4505,1897],
+  '심장혈관흉부외과':[7007,494,1203,2656,2654,5641,3969,1672],
+  '신경외과':        [6162,259,942,2555,2406,4961,3492,1469],
+  '정형외과':        [5346,198,638,2426,2084,4303,3029,1274]
+};
+
+/* UNIT·CAPA [unit전체, 오전, 오후, capa전체, 오전, 오후] */
+var UC={
+  '소화기내과':      [184,37,147,5430,990,4440],
+  '순환기내과':      [274,0,274,5430,0,5430],
+  '호흡기내과':      [274,0,274,5430,0,5430],
+  '내분비내과':      [274,0,274,5430,0,5430],
+  '신장내과':        [274,0,274,5430,0,5430],
+  '류마티스내과':    [274,0,274,5430,0,5430],
+  '감염내과':        [274,0,274,5430,0,5430],
+  '외과':            [274,0,274,5430,0,5430],
+  '심장혈관흉부외과':[274,0,274,5430,0,5430],
+  '신경외과':        [274,0,274,5430,0,5430],
+  '정형외과':        [274,0,274,5430,0,5430]
+};
+
+/* 전체 합산 (카드용) */
+var TOTAL={
+  inp:{ cen:139623,cenOut:56620,cenEm:84653, adm:174668,admOut:64286,admEm:112032, dis:103681,disOut:40772,disEm:64559, sur:210924,surGen:114053,surDsc:42709,surRob:57462 },
+  out:{ all:108882, nw:15227,nwRate:14.0, fst:22872,fstRate:21.0, rev:38205,revRate:35.1, unit:2924,unitAm:37,unitPm:2887, capa:59730,capaAm:990,capaPm:58740 }
+};
+
+function fmt(n){return n.toLocaleString();}
+function pct(a,b){return (a/b*100).toFixed(1);}
+
+/* ══════════════════════════════════════
+   카드 업데이트
+══════════════════════════════════════ */
+function updateInpCards(dept){
+  if(dept==='전체'){
+    var t=TOTAL.inp;
+    set('v-cen',fmt(t.cen)); set('s-cen','외래경유 '+fmt(t.cenOut)+' · 응급경유 '+fmt(t.cenEm));
+    set('v-adm',fmt(t.adm)); set('s-adm','외래경유 '+fmt(t.admOut)+' · 응급경유 '+fmt(t.admEm));
+    set('v-dis',fmt(t.dis)); set('s-dis','외래경유 '+fmt(t.disOut)+' · 응급경유 '+fmt(t.disEm));
+    set('v-sur',fmt(t.sur)); set('s-sur','일반 '+fmt(t.surGen)+' · DSC '+fmt(t.surDsc)+' · 로봇 '+fmt(t.surRob));
+    setLabel('card-cen','재원환자 (전체)');setLabel('card-adm','실입원 (전체)');setLabel('card-dis','실퇴원 (전체)');setLabel('card-sur','수술건수 (전체)');
+  } else {
+    var r=INP[dept], s=SUR[dept];
+    set('v-cen',fmt(r[0])); set('s-cen','외래경유 '+fmt(r[1])+' · 응급경유 '+fmt(r[2]));
+    set('v-adm',fmt(r[3])); set('s-adm','외래경유 '+fmt(r[4])+' · 응급경유 '+fmt(r[5]));
+    set('v-dis',fmt(r[6])); set('s-dis','외래경유 '+fmt(r[7])+' · 응급경유 '+fmt(r[8]));
+    set('v-sur',fmt(s[0])); set('s-sur','일반 '+fmt(s[1])+' · DSC '+fmt(s[2])+' · 로봇 '+fmt(s[3]));
+    setLabel('card-cen','재원환자');setLabel('card-adm','실입원');setLabel('card-dis','실퇴원');setLabel('card-sur','수술건수');
+  }
+}
+
+function updateOutCards(dept){
+  if(dept==='전체'){
+    var t=TOTAL.out;
+    set('v-all',fmt(t.all)); set('s-all','조회기간 합계 (1~6월)');
+    set('v-nw',fmt(t.nw));   set('s-nw','신환율 '+t.nwRate+'%');
+    set('v-fst',fmt(t.fst)); set('s-fst','과초진율 '+t.fstRate+'%');
+    set('v-rev',fmt(t.rev)); set('s-rev','재진율 '+t.revRate+'%');
+    set('v-unit',fmt(t.unit)); set('s-unit','오전 '+fmt(t.unitAm)+' · 오후 '+fmt(t.unitPm));
+    set('v-capa',fmt(t.capa)); set('s-capa','오전 '+fmt(t.capaAm)+' · 오후 '+fmt(t.capaPm));
+    set('v-uavg',(t.unit/181).toFixed(1)); set('s-uavg','UNIT ÷ 181일');
+    set('v-cavg',Math.round(t.capa/181)); set('s-cavg','CAPA ÷ 181일');
+  } else {
+    var o=OUT[dept], u=UC[dept];
+    var days=181;
+    set('v-all',fmt(o[0])); set('s-all',dept+' 합계 (1~6월)');
+    set('v-nw',fmt(o[1]));  set('s-nw','신환율 '+pct(o[1],o[0])+'%');
+    set('v-fst',fmt(o[2])); set('s-fst','과초진율 '+pct(o[2],o[0])+'%');
+    set('v-rev',fmt(o[4])); set('s-rev','재진율 '+pct(o[4],o[0])+'%');
+    set('v-unit',fmt(u[0])); set('s-unit','오전 '+fmt(u[1])+' · 오후 '+fmt(u[2]));
+    set('v-capa',fmt(u[3])); set('s-capa','오전 '+fmt(u[4])+' · 오후 '+fmt(u[5]));
+    set('v-uavg',(u[0]/days).toFixed(1)); set('s-uavg','UNIT ÷ '+days+'일');
+    set('v-cavg',Math.round(u[3]/days));  set('s-cavg','CAPA ÷ '+days+'일');
+  }
+}
+
+function set(id,v){var el=document.getElementById(id);if(el)el.textContent=v;}
+function setLabel(id,v){var el=document.getElementById(id);if(el){var lbl=el.querySelector('.lbl');if(lbl)lbl.textContent=v;}}
+
+/* ══════════════════════════════════════
+   테이블 렌더링
+══════════════════════════════════════ */
+function n(v){return '<span class="n">'+fmt(v)+'</span>';}
+function ns(v){return '<span class="ns">'+fmt(v)+'</span>';}
+
+function renderSurTable(dept){
+  var tb=document.getElementById('tbody-sur');
+  var list=(dept==='전체')?DEPTS:[dept];
+  tb.innerHTML='';
+  list.forEach(function(d){
+    var r=SUR[d];
+    tb.innerHTML+='<tr><td>'+d+'</td><td>'+n(r[0])+'</td><td>'+n(r[1])+'</td><td>'+n(r[2])+'</td><td>'+n(r[3])+'</td></tr>';
+  });
+}
+
+function renderInpTable(dept){
+  var tb=document.getElementById('tbody-inp');
+  var list=(dept==='전체')?DEPTS:[dept];
+  tb.innerHTML='';
+  list.forEach(function(d){
+    var r=INP[d];
+    tb.innerHTML+='<tr><td>'+d+'</td><td>'+n(r[0])+'</td><td>'+n(r[1])+'</td><td>'+n(r[2])+'</td><td>'+n(r[3])+'</td><td>'+n(r[4])+'</td><td>'+n(r[5])+'</td><td>'+n(r[6])+'</td><td>'+n(r[7])+'</td><td>'+n(r[8])+'</td></tr>';
+  });
+}
+
+function renderUCTable(dept){
+  var tb=document.getElementById('tbody-uc');
+  var list=(dept==='전체')?DEPTS:[dept];
+  tb.innerHTML='';
+  list.forEach(function(d){
+    var u=UC[d];
+    tb.innerHTML+='<tr><td>'+d+'</td><td>'+ns(u[0])+'</td><td>'+ns(u[1])+'</td><td>'+ns(u[2])+'</td><td>'+ns(u[3])+'</td><td>'+ns(u[4])+'</td><td>'+ns(u[5])+'</td></tr>';
+  });
+}
+
+function renderOutTable(dept){
+  var tb=document.getElementById('tbody-out');
+  var list=(dept==='전체')?DEPTS:[dept];
+  tb.innerHTML='';
+  list.forEach(function(d){
+    var o=OUT[d];
+    tb.innerHTML+='<tr><td>'+d+'</td><td>'+n(o[0])+'</td><td>'+n(o[1])+'</td><td>'+n(o[2])+'</td><td>'+n(o[3])+'</td><td>'+n(o[4])+'</td><td>'+n(o[5])+'</td><td>'+n(o[6])+'</td><td>'+n(o[7])+'</td></tr>';
+  });
+}
+
+/* ══════════════════════════════════════
+   차트 스케일 (진료과 선택 시 비율 적용)
+══════════════════════════════════════ */
+var BASE_RAW={
+  inp:{
+    cen:[1000,964,961,971,957,742,801,949,960,962,917,889,694,752,906,868,940,886,937,774,776,960,865,926,975,915,696,723,908,979],
+    adm:[1258,1212,1209,1221,1204,355,383,1194,1208,1210,1154,1118,332,360,1140,1092,1182,1115,1178,370,371,1208,1088,1165,1226,1151,333,346,1142,1232],
+    dis:[706,680,678,685,675,178,192,670,678,679,647,627,166,180,640,613,663,626,661,185,186,678,610,654,688,646,167,173,641,691],
+    sur:[1472,1418,1415,1429,1409,88,95,1397,1413,1416,1350,1308,83,90,1334,1278,1383,1305,1378,92,92,1413,1273,1363,1434,1347,83,86,1336,1441]
+  },
+  out:{
+    all:[695,709,688,720,715,86,88,706,661,672,654,618,85,84,632,598,647,623,651,82,83,689,599,638,685,640,79,86,634,702],
+    new:[97,99,96,101,100,12,12,99,93,94,92,87,12,12,88,84,91,87,91,11,12,97,84,89,96,90,11,12,89,98],
+    fst:[146,149,145,151,150,18,18,148,139,141,137,130,18,18,133,126,136,131,137,17,17,145,126,134,144,134,17,18,133,147],
+    rev:[243,248,241,252,250,30,31,247,231,235,229,216,30,29,221,209,226,218,228,29,29,241,210,223,240,224,28,30,222,246]
+  },
+  unt:{
+    unit:[16,16,16,16,16,0,0,16,16,16,16,16,0,0,16,16,16,16,16,0,0,16,16,16,16,16,0,0,16,16],
+    capa:[330,330,330,330,330,0,0,330,330,330,330,330,0,0,330,330,330,330,330,0,0,330,330,330,330,330,0,0,330,330]
+  }
+};
+
+function scaleRaw(raw,ratio){
+  return raw.map(function(v){return Math.round(v*ratio);});
+}
+
+function getChartRaw(dept){
+  if(dept==='전체') return {inp:BASE_RAW.inp, out:BASE_RAW.out, unt:BASE_RAW.unt};
+  var inpRatio = INP[dept][3] / TOTAL.inp.adm;  /* 실입원 기준 */
+  var outRatio = OUT[dept][0] / TOTAL.out.all;  /* 외래전체 기준 */
+  var ucRatio  = UC[dept][0]  / TOTAL.out.unit; /* UNIT 기준 */
+  return {
+    inp:{
+      cen:scaleRaw(BASE_RAW.inp.cen,INP[dept][0]/TOTAL.inp.cen),
+      adm:scaleRaw(BASE_RAW.inp.adm,inpRatio),
+      dis:scaleRaw(BASE_RAW.inp.dis,INP[dept][6]/TOTAL.inp.dis),
+      sur:scaleRaw(BASE_RAW.inp.sur,SUR[dept][0]/TOTAL.inp.sur)
+    },
+    out:{
+      all:scaleRaw(BASE_RAW.out.all,outRatio),
+      new:scaleRaw(BASE_RAW.out.new,OUT[dept][1]/TOTAL.out.nw),
+      fst:scaleRaw(BASE_RAW.out.fst,OUT[dept][2]/TOTAL.out.fst),
+      rev:scaleRaw(BASE_RAW.out.rev,OUT[dept][4]/TOTAL.out.rev)
+    },
+    unt:{
+      unit:scaleRaw(BASE_RAW.unt.unit,UC[dept][0]/TOTAL.out.unit),
+      capa:scaleRaw(BASE_RAW.unt.capa,UC[dept][3]/TOTAL.out.capa)
+    }
+  };
+}
+
+var curDept='전체';
+var curRaw=getChartRaw('전체');
+
+/* ══════════════════════════════════════
+   필터 진입점
+══════════════════════════════════════ */
+function applyFilter(dept){
+  curDept=dept;
+  curRaw=getChartRaw(dept);
+  /* 차트에 새 raw 반영 */
+  ['inp','out','unt'].forEach(function(k){
+    var cfg=CHART_CFG[k];
+    Object.keys(cfg.sets).forEach(function(m){
+      cfg.sets[m].raw=curRaw[k][m];
+    });
+  });
+  /* 현재 표시 중인 차트 재빌드 */
+  initChart('inp'); initChart('out'); initChart('unt');
+  /* 카드 업데이트 */
+  updateInpCards(dept);
+  updateOutCards(dept);
+  /* 테이블 업데이트 */
+  renderSurTable(dept);
+  renderInpTable(dept);
+  renderUCTable(dept);
+  renderOutTable(dept);
+}
+
+/* ══════════════════════════════════════
+   차트 구성
+══════════════════════════════════════ */
+var CHART_CFG={
+  inp:{el:'ca0',titleEl:'ct0',dotEl:'ld0',lblEl:'lt0',cur:'adm',sets:{
+    cen:{label:'재원환자',raw:BASE_RAW.inp.cen,col:'#6B3FA0',unit:'명'},
+    adm:{label:'실입원',  raw:BASE_RAW.inp.adm,col:'#185FA5',unit:'명'},
+    dis:{label:'실퇴원',  raw:BASE_RAW.inp.dis,col:'#2E9E7A',unit:'명'},
+    sur:{label:'수술',    raw:BASE_RAW.inp.sur,col:'#A32D2D',unit:'건'}
+  }},
+  out:{el:'ca1',titleEl:'ct1',dotEl:'ld1',lblEl:'lt1',cur:'all',sets:{
+    all:{label:'외래',  raw:BASE_RAW.out.all,col:'#2E9E7A',unit:'명'},
+    new:{label:'신환',  raw:BASE_RAW.out.new,col:'#854F0B',unit:'명'},
+    fst:{label:'과초진',raw:BASE_RAW.out.fst,col:'#185FA5',unit:'명'},
+    rev:{label:'재진',  raw:BASE_RAW.out.rev,col:'#6B3FA0',unit:'명'}
+  }},
+  unt:{el:'ca2',titleEl:'ct2',dotEl:'ld2',lblEl:'lt2',cur:'unit',sets:{
+    unit:{label:'UNIT 수',raw:BASE_RAW.unt.unit,col:'#C48A00',unit:'세션'},
+    capa:{label:'CAPA',   raw:BASE_RAW.unt.capa,col:'#1A7B74',unit:'명'}
+  }}
+};
+
+/* ══════════════════════════════════════
+   SVG 차트 렌더링
+══════════════════════════════════════ */
+var WE=[5,6,12,13,19,20,26,27];
+var DATES=(function(){
+  var d=[],days=['월','화','수','목','금','토','일'];
+  for(var i=1;i<=30;i++){d.push('6/'+i+'('+days[(i+0)%7]+')');}return d;
+})();
+var XLBL=[{i:0,t:'6/1'},{i:4,t:'6/5'},{i:9,t:'6/10'},{i:14,t:'6/15'},{i:19,t:'6/20'},{i:24,t:'6/25'},{i:29,t:'6/30'}];
+var tip=document.getElementById('tip');
+function showTip(t,x,y){tip.textContent=t;tip.style.display='block';tip.style.left=(x+14)+'px';tip.style.top=(y-36)+'px';}
+function moveTip(x,y){tip.style.left=(x+14)+'px';tip.style.top=(y-36)+'px';}
+function hideTip(){tip.style.display='none';}
+
+function buildChart(el,raw,col,unit){
+  el.innerHTML='';
+  var n=raw.length,mx=Math.max.apply(null,raw)||1;
+  var VW=560,VH=120,pL=8,pR=8,pT=10,pB=22,cW=VW-pL-pR,cH=VH-pT-pB;
+  var NS='http://www.w3.org/2000/svg';
+  function xp(i){return pL+i*cW/(n-1);}
+  function yp(v){return pT+cH*(1-v/mx);}
+  var svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 '+VW+' '+VH);svg.setAttribute('width','100%');svg.setAttribute('height',VH);svg.style.display='block';
+  var defs=document.createElementNS(NS,'defs'),uid='g'+Math.random().toString(36).slice(2);
+  var grad=document.createElementNS(NS,'linearGradient');
+  grad.setAttribute('id',uid);grad.setAttribute('x1','0');grad.setAttribute('y1','0');grad.setAttribute('x2','0');grad.setAttribute('y2','1');
+  var s1=document.createElementNS(NS,'stop');s1.setAttribute('offset','0%');s1.setAttribute('stop-color',col);s1.setAttribute('stop-opacity','0.15');
+  var s2=document.createElementNS(NS,'stop');s2.setAttribute('offset','100%');s2.setAttribute('stop-color',col);s2.setAttribute('stop-opacity','0');
+  grad.appendChild(s1);grad.appendChild(s2);defs.appendChild(grad);svg.appendChild(defs);
+  WE.forEach(function(i){var bw=cW/(n-1),r=document.createElementNS(NS,'rect');r.setAttribute('x',xp(i)-bw/2);r.setAttribute('y',pT);r.setAttribute('width',bw);r.setAttribute('height',cH);r.setAttribute('fill','rgba(128,128,128,0.07)');svg.appendChild(r);});
+  var bl=document.createElementNS(NS,'line');bl.setAttribute('x1',pL);bl.setAttribute('y1',pT+cH);bl.setAttribute('x2',VW-pR);bl.setAttribute('y2',pT+cH);bl.setAttribute('stroke','rgba(128,128,128,0.2)');bl.setAttribute('stroke-width','0.5');svg.appendChild(bl);
+  var ap='M '+pL+','+(pT+cH);for(var i=0;i<n;i++)ap+=' L '+xp(i)+','+yp(raw[i]);ap+=' L '+(VW-pR)+','+(pT+cH)+' Z';
+  var area=document.createElementNS(NS,'path');area.setAttribute('d',ap);area.setAttribute('fill','url(#'+uid+')');svg.appendChild(area);
+  var pts='';for(var i=0;i<n;i++)pts+=xp(i)+','+yp(raw[i])+(i<n-1?' ':'');
+  var ln=document.createElementNS(NS,'polyline');ln.setAttribute('points',pts);ln.setAttribute('fill','none');ln.setAttribute('stroke',col);ln.setAttribute('stroke-width','1.8');ln.setAttribute('stroke-linejoin','round');ln.setAttribute('stroke-linecap','round');svg.appendChild(ln);
+  var vl=document.createElementNS(NS,'line');vl.setAttribute('y1',pT);vl.setAttribute('y2',pT+cH);vl.setAttribute('stroke','rgba(128,128,128,0.35)');vl.setAttribute('stroke-width','1');vl.setAttribute('stroke-dasharray','3 3');vl.style.display='none';svg.appendChild(vl);
+  for(var i=0;i<n;i++){(function(idx){
+    var we=WE.indexOf(idx)>=0,cx=xp(idx),cy=yp(raw[idx]);
+    var dot=document.createElementNS(NS,'circle');dot.setAttribute('cx',cx);dot.setAttribute('cy',cy);dot.setAttribute('r','2.5');dot.setAttribute('fill',we?'#BFBDB6':col);dot.setAttribute('stroke','#fff');dot.setAttribute('stroke-width','1.2');svg.appendChild(dot);
+    var hit=document.createElementNS(NS,'circle');hit.setAttribute('cx',cx);hit.setAttribute('cy',cy);hit.setAttribute('r','10');hit.setAttribute('fill','transparent');hit.style.cursor='crosshair';
+    hit.addEventListener('mouseenter',function(e){dot.setAttribute('r','4.5');vl.setAttribute('x1',cx);vl.setAttribute('x2',cx);vl.style.display='';showTip(DATES[idx]+': '+raw[idx].toLocaleString()+' '+unit,e.clientX,e.clientY);});
+    hit.addEventListener('mousemove',function(e){moveTip(e.clientX,e.clientY);});
+    hit.addEventListener('mouseleave',function(){dot.setAttribute('r','2.5');vl.style.display='none';hideTip();});
+    svg.appendChild(hit);
+  })(i);}
+  XLBL.forEach(function(l){var t=document.createElementNS(NS,'text');t.setAttribute('x',xp(l.i));t.setAttribute('y',VH-4);t.setAttribute('text-anchor','middle');t.setAttribute('font-size','9');t.setAttribute('fill','#999');t.textContent=l.t;svg.appendChild(t);});
+  el.appendChild(svg);
+}
+
+function switchMetric(k,m){
+  var cfg=CHART_CFG[k];cfg.cur=m;var ds=cfg.sets[m];
+  document.querySelectorAll('[data-chart="'+k+'"]').forEach(function(b){b.classList.toggle('on',b.dataset.metric===m);});
+  document.getElementById(cfg.titleEl).textContent='6월 일별 '+ds.label+' 추이 (30일)';
+  document.getElementById(cfg.dotEl).style.background=ds.col;
+  document.getElementById(cfg.lblEl).textContent=ds.label;
+  buildChart(document.getElementById(cfg.el),ds.raw,ds.col,ds.unit);
+}
+
+function initChart(k){var cfg=CHART_CFG[k];var ds=cfg.sets[cfg.cur];buildChart(document.getElementById(cfg.el),ds.raw,ds.col,ds.unit);}
+
+/* ══════════════════════════════════════
+   탭 전환
+══════════════════════════════════════ */
+function sw(i){
+  document.querySelectorAll('.tab').forEach(function(t,x){t.classList.toggle('active',x===i);});
+  document.querySelectorAll('.tab-section').forEach(function(s,x){s.classList.toggle('active',x===i);});
+  setTimeout(function(){
+    if(i===0)initChart('inp');
+    if(i===1){initChart('out');initChart('unt');}
+  },10);
+}
+
+/* ══════════════════════════════════════
+   초기화
+══════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded',function(){
+  applyFilter('전체');
+});
+
+/* ══════════════════════════════════════
+   챗봇
+══════════════════════════════════════ */
+/* ── 인증 ──────────────────────────────────────────────────────── */
+var _authToken = localStorage.getItem('auth_token');
+var _authName  = localStorage.getItem('auth_name');
+var _authRole  = localStorage.getItem('auth_role');
+(function(){
+  if(!_authToken){ window.location.replace('login.html'); return; }
+  var el = document.getElementById('authUserName');
+  if(el) el.textContent = _authName || '';
+  if(_authRole === 'admin'){
+    var ab = document.getElementById('adminBtn');
+    if(ab) ab.style.display = '';
+  }
+})();
+function doLogout(){
+  ['auth_token','auth_name','auth_role'].forEach(function(k){ localStorage.removeItem(k); });
+  window.location.replace('login.html');
+}
+
+var chatMode='harness',streaming=false;
+var MODE_INFO={
+  harness:{badge:'하네스',desc:'수치 근거 기반 답변 · 출처 표시'},
+  vibe:   {badge:'바이브', desc:'근거 제한 없이 자유로운 해석·설명 가능'},
+  table:  {badge:'표형식',desc:'여러 지표를 한눈에 표로 비교 출력'}
+};
+function toggleChat(){document.getElementById('cp').classList.toggle('open');}
+function setMode(m){
+  chatMode=m;
+  ['h','v','t'].forEach(function(c){document.getElementById('b'+c).classList.remove('on');});
+  document.getElementById('b'+m[0]).classList.add('on');
+  document.getElementById('hbadge').textContent=MODE_INFO[m].badge;
+  document.getElementById('seg-desc').textContent=MODE_INFO[m].desc;
+  document.getElementById('cs').style.visibility=(m==='harness')?'visible':'hidden';
+}
+function addBubble(cls,html){
+  var b=document.getElementById('cb'),div=document.createElement('div');
+  div.className='bubble '+cls;div.innerHTML=html;b.appendChild(div);b.scrollTop=b.scrollHeight;return div;
+}
+async function sd(){
+  if(streaming)return;
+  var q=document.getElementById('cq').value.trim();if(!q)return;
+  document.getElementById('cq').value='';
+  addBubble('user',escHtml(q));
+  document.getElementById('cs').style.visibility='hidden';
+  document.getElementById('cs').textContent='';
+  var bot=addBubble('bot streaming','');
+  var btn=document.getElementById('send-btn');btn.disabled=true;streaming=true;
+  try{
+    var resp=await fetch('http://127.0.0.1:8000/api/aggchat/stream',{
+      method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(_authToken||'')},
+      body:JSON.stringify({question:q,bare:(chatMode==='vibe')})
+    });
+    if(!resp.ok)throw new Error('HTTP '+resp.status);
+    var reader=resp.body.getReader(),decoder=new TextDecoder(),buf='',pendingEvent='';
+    while(true){
+      var _r=await reader.read();if(_r.done)break;
+      buf+=decoder.decode(_r.value,{stream:true});
+      var lines=buf.split('\n');buf=lines.pop();
+      for(var li=0;li<lines.length;li++){
+        var line=lines[li];
+        if(line.startsWith('event: ')){pendingEvent=line.slice(7).trim();}
+        else if(line.startsWith('data: ')){
+          var raw=line.slice(6).trim();if(!raw)continue;
+          var data;try{data=JSON.parse(raw);}catch(e){continue;}
+          if(pendingEvent==='sources'){
+            if(Array.isArray(data)&&data.length){
+              var cs=document.getElementById('cs');
+              cs.textContent='📎 출처: '+data.map(function(s){return s.line+'('+s.score+')';}).join(' · ');
+              if(chatMode==='harness')cs.style.visibility='visible';
+            }
+          } else if(pendingEvent==='error'){
+            bot.textContent='오류: '+(data.error||'알 수 없는 오류');
+          } else if(data.token){
+            bot.textContent+=data.token;
+            document.getElementById('cb').scrollTop=document.getElementById('cb').scrollHeight;
+          }
+          pendingEvent='';
+        } else if(line===''){pendingEvent='';}
+      }
+    }
+  }catch(e){bot.textContent='연결 오류: '+e.message+'\n백엔드가 실행 중인지 확인하세요.';}
+  bot.classList.remove('streaming');btn.disabled=false;streaming=false;
+  document.getElementById('cb').scrollTop=document.getElementById('cb').scrollHeight;
+}
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+</script>
+</body>
+</html>

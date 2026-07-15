@@ -12,3 +12,27 @@ __pycache__/
 # 시스템 파일
 .DS_Store
 Thumbs.db
+
+# 보안 / 민감 파일
+.secret_key
+users.json
+
+# 데이터베이스
+*.db
+
+# 로그
+*.log
+*_err.log
+
+# 엑셀 임시잠금파일
+~$*.xlsx
+
+# Node.js
+node_modules/
+
+# 테스트 결과
+test-results/
+
+# Claude Code 내부 설정
+.claude/
+.claire/

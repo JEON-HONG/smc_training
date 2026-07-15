@@ -470,7 +470,14 @@ body {
 <body>
 
 <!-- ▶ 백엔드 주소 — 이 한 줄만 수정하면 됩니다 -->
-<script>const BE = "http://127.0.0.1:8000";</script>
+<script>
+const BE = "http://127.0.0.1:8000";
+var _authToken = localStorage.getItem('auth_token');
+var _authName  = localStorage.getItem('auth_name');
+(function(){
+  if(!_authToken){ window.location.replace('login.html'); }
+})();
+</script>
 
 <!-- ── 헤더 카드 ── -->
 <div class="card">
@@ -648,6 +655,41 @@ function toggleMode() {
 
 let busy = false;
 
+// ── 출처 표시 헬퍼 ──────────────────────────────────────────────────
+function showSources(sources) {
+  if (!Array.isArray(sources) || !sources.length) return;
+  const srcEl = document.getElementById('sources-box');
+  const rows = sources.map(s => {
+    const line  = typeof s === 'object' ? s.line  : s;
+    const score = typeof s === 'object' ? s.score : null;
+    const scoreHtml = score !== null
+      ? `<span class="source-score">(${score.toFixed(2)})</span>`
+      : '';
+    return `<div class="source-item">
+      <span class="source-line">${esc(line)}</span>${scoreHtml}
+    </div>`;
+  }).join('');
+  srcEl.innerHTML = `<div class="sources-label">출처</div>${rows}`;
+  srcEl.className = 'sources-box on';
+}
+
+// ── SSE 파싱 유틸 ────────────────────────────────────────────────────
+// 청크 버퍼를 빈 줄(\n\n)로 분리해 {eventType, dataStr} 목록 반환
+function parseSSEChunks(buf) {
+  const events = [];
+  const parts  = buf.split('\n\n');
+  const rest   = parts.pop();       // 아직 완성되지 않은 마지막 조각
+  for (const part of parts) {
+    let eventType = null, dataStr = null;
+    for (const line of part.split('\n')) {
+      if (line.startsWith('event: ')) eventType = line.slice(7).trim();
+      else if (line.startsWith('data: ')) dataStr = line.slice(6);
+    }
+    if (dataStr !== null) events.push({ eventType, dataStr });
+  }
+  return { events, rest };
+}
+
 async function ask() {
   if (busy) return;
   const q = document.getElementById('q-input').value.trim();
@@ -657,16 +699,19 @@ async function ask() {
   busy = true;
   document.getElementById('ask-btn').disabled = true;
   document.getElementById('answer-ph').style.display  = 'none';
-  document.getElementById('answer-box').className     = 'answer-box';
+  document.getElementById('answer-box').textContent   = '';
+  document.getElementById('answer-box').className     = 'answer-box on';
   document.getElementById('sources-box').className    = 'sources-box';
   document.getElementById('error-box').className      = 'error-box';
   document.getElementById('progress').className       = 'progress on';
 
+  const answerEl = document.getElementById('answer-box');
+
   try {
-    // 백엔드(:8000)만 호출 — 11434 직접 호출 없음
-    const res = await fetch(`${BE}/api/aggchat`, {
+    // SSE 스트리밍 엔드포인트 호출
+    const res = await fetch(`${BE}/api/aggchat/stream`, {
       method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (_authToken||'') },
       body:    JSON.stringify({ question: q, bare: !harnessMode }),
     });
 
@@ -675,28 +720,35 @@ async function ask() {
       throw new Error(`HTTP ${res.status}\n${errText}`);
     }
 
-    const data = await res.json();
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
 
-    // 답변 표시 — 백엔드 answer 그대로 (재계산 없음)
-    const answerEl = document.getElementById('answer-box');
-    answerEl.textContent = data.answer ?? '(응답 없음)';
-    answerEl.className   = 'answer-box on';
+    outer: while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
 
-    // 출처 표시 — 하네스 모드일 때만 (바이브는 sources 없음)
-    const srcEl = document.getElementById('sources-box');
-    if (harnessMode && Array.isArray(data.sources) && data.sources.length) {
-      const rows = data.sources.map(s => {
-        const line  = typeof s === 'object' ? s.line  : s;
-        const score = typeof s === 'object' ? s.score : null;
-        const scoreHtml = score !== null
-          ? `<span class="source-score">(${score.toFixed(2)})</span>`
-          : '';
-        return `<div class="source-item">
-          <span class="source-line">${esc(line)}</span>${scoreHtml}
-        </div>`;
-      }).join('');
-      srcEl.innerHTML = `<div class="sources-label">출처</div>${rows}`;
-      srcEl.className = 'sources-box on';
+      buf += decoder.decode(value, { stream: true });
+      const { events, rest } = parseSSEChunks(buf);
+      buf = rest;
+
+      for (const { eventType, dataStr } of events) {
+        if (eventType === 'sources') {
+          // sources 이벤트 — 출처 즉시 표시 (답변 스트리밍 전에 도착)
+          try { showSources(JSON.parse(dataStr)); } catch {}
+        } else if (eventType === 'done') {
+          break outer;
+        } else if (eventType === 'error') {
+          try { throw new Error(JSON.parse(dataStr).error); } catch (inner) { throw inner; }
+        } else {
+          // 일반 data 이벤트 — 토큰 스트림
+          try {
+            const chunk = JSON.parse(dataStr);
+            if (chunk.token) answerEl.textContent += chunk.token;
+            if (chunk.done)  break outer;
+          } catch {}
+        }
+      }
     }
 
   } catch (e) {
@@ -704,6 +756,7 @@ async function ask() {
     errEl.textContent = `⚠️ 오류\n\n${e.message}\n\n백엔드(${BE})가 실행 중인지 확인하세요.`;
     errEl.className   = 'error-box on';
     document.getElementById('answer-ph').style.display = '';
+    answerEl.className = 'answer-box';
   } finally {
     document.getElementById('progress').className   = 'progress';
     document.getElementById('ask-btn').disabled = false;
@@ -737,7 +790,7 @@ async function compare() {
   // 바이브·하네스 동시 호출
   const call = (bare) => fetch(`${BE}/api/aggchat`, {
     method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (_authToken||'') },
     body:    JSON.stringify({ question: q, bare }),
   }).then(r => r.ok ? r.json() : r.text().then(t => { throw new Error(`HTTP ${r.status}: ${t}`); }));
 

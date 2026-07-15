@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>관리자 — 삼성창원병원 진료통계</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  background:#F0F4F8;min-height:100vh;color:#1a1917;font-size:14px;
+}
+.top-bar{
+  background:#fff;border-bottom:1px solid #E5E7EB;
+  padding:11px 24px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+}
+.top-bar .left{display:flex;align-items:center;gap:10px}
+.top-bar .site-title{font-size:15px;font-weight:600;color:#1a1917}
+.top-bar .badge{font-size:10px;padding:2px 9px;background:#FEF9C3;color:#92400E;border-radius:20px;font-weight:600;border:1px solid #FDE68A}
+.top-bar .right{display:flex;align-items:center;gap:10px}
+.top-bar .uname{font-size:12px;color:#6B7280}
+.btn-top{
+  font-size:12px;padding:5px 14px;border:1px solid #D1D5DB;border-radius:5px;
+  background:#fff;color:#374151;cursor:pointer;font-family:inherit;transition:background .12s;
+}
+.btn-top:hover{background:#F9FAFB}
+.btn-top.danger{border-color:#FCA5A5;background:#FFF1F1;color:#B91C1C}
+.btn-top.danger:hover{background:#FEE2E2}
+
+.main{max-width:860px;margin:0 auto;padding:28px 20px;display:flex;flex-direction:column;gap:18px}
+
+/* 현황 카드 그리드 */
+.status-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:600px){.status-grid{grid-template-columns:1fr 1fr}}
+.stat-card{background:#fff;border:1px solid #E5E7EB;border-radius:10px;padding:18px 20px}
+.stat-lbl{font-size:11px;font-weight:500;color:#6B7280;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em}
+.stat-val{font-size:24px;font-weight:700;color:#1a1917}
+.stat-sub{font-size:11px;color:#9CA3AF;margin-top:3px}
+.stat-ok{color:#15803D}.stat-err{color:#B91C1C}
+
+/* 메뉴 카드 */
+.menu-section{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(max-width:500px){.menu-section{grid-template-columns:1fr}}
+.menu-card{
+  background:#fff;border:1px solid #E5E7EB;border-radius:10px;
+  padding:22px 24px;cursor:pointer;
+  display:flex;align-items:flex-start;gap:16px;
+  transition:border-color .15s,box-shadow .15s;text-decoration:none;color:inherit;
+}
+.menu-card:hover{border-color:#185FA5;box-shadow:0 2px 12px rgba(24,95,165,0.10)}
+.menu-icon{
+  width:42px;height:42px;border-radius:10px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:20px;
+}
+.icon-blue{background:#EBF2FA}
+.icon-green{background:#F0FDF4}
+.menu-text .mtitle{font-size:14px;font-weight:600;color:#1a1917;margin-bottom:3px}
+.menu-text .mdesc{font-size:12px;color:#6B7280;line-height:1.5}
+
+.section-hdr-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.section-label{font-size:12px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em}
+.refresh-btn{font-size:11px;padding:3px 10px;border:1px solid #E5E7EB;border-radius:4px;background:#fff;color:#6B7280;cursor:pointer;font-family:inherit}
+.refresh-btn:hover{background:#F9FAFB}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="left">
+    <span class="site-title">삼성창원병원 진료통계</span>
+    <span class="badge">관리자</span>
+  </div>
+  <div class="right">
+    <span class="uname" id="userName"></span>
+    <button class="btn-top" onclick="window.location.href='stat_dashboard.html'">← 대시보드</button>
+    <button class="btn-top danger" onclick="doLogout()">로그아웃</button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- 시스템 현황 -->
+  <div>
+    <div class="section-hdr-row">
+      <span class="section-label">시스템 현황</span>
+      <button class="refresh-btn" onclick="loadStatus()">새로고침</button>
+    </div>
+    <div class="status-grid">
+      <div class="stat-card">
+        <div class="stat-lbl">백엔드 상태</div>
+        <div class="stat-val" id="srvStatus">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">등록 계정</div>
+        <div class="stat-val" id="srvUsers">—</div>
+        <div class="stat-sub">명</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">RAG 문서</div>
+        <div class="stat-val" id="srvDocs">—</div>
+        <div class="stat-sub">줄</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관리 메뉴 -->
+  <div>
+    <div class="section-hdr-row">
+      <span class="section-label">관리 메뉴</span>
+    </div>
+    <div class="menu-section">
+      <a class="menu-card" href="accounts.html">
+        <div class="menu-icon icon-blue">👤</div>
+        <div class="menu-text">
+          <div class="mtitle">계정 관리</div>
+          <div class="mdesc">접속 계정 추가·삭제 및 비밀번호 변경</div>
+        </div>
+      </a>
+      <a class="menu-card" href="stat_dashboard.html">
+        <div class="menu-icon icon-green">📊</div>
+        <div class="menu-text">
+          <div class="mtitle">진료통계 대시보드</div>
+          <div class="mdesc">월별·진료과별 실적 현황 및 챗봇 조회</div>
+        </div>
+      </a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var BE = 'http://127.0.0.1:8000';
+var _tok  = localStorage.getItem('auth_token');
+var _role = localStorage.getItem('auth_role');
+var _name = localStorage.getItem('auth_name');
+
+(function(){
+  if(!_tok){ window.location.replace('login.html'); return; }
+  if(_role !== 'admin'){ window.location.replace('stat_dashboard.html'); return; }
+  document.getElementById('userName').textContent = _name + ' (관리자)';
+  loadStatus();
+})();
+
+function authHdr(){ return {'Content-Type':'application/json','Authorization':'Bearer '+_tok}; }
+
+async function loadStatus(){
+  // 서버 상태
+  try{
+    var r = await fetch(BE+'/api/me',{headers:authHdr()});
+    var el = document.getElementById('srvStatus');
+    el.textContent = r.ok ? '정상' : '오류';
+    el.className = 'stat-val ' + (r.ok ? 'stat-ok' : 'stat-err');
+  }catch(e){
+    var el = document.getElementById('srvStatus');
+    el.textContent = '오프라인';
+    el.className = 'stat-val stat-err';
+  }
+  // 등록 계정 수
+  try{
+    var ru = await fetch(BE+'/api/admin/users',{headers:authHdr()});
+    if(ru.ok){ var ul=await ru.json(); document.getElementById('srvUsers').textContent=ul.length; }
+  }catch(e){}
+  // RAG 문서 수 (health 엔드포인트 있는 경우)
+  try{
+    var rh = await fetch(BE+'/health',{headers:authHdr()}).catch(()=>null);
+    if(rh && rh.ok){ var hd=await rh.json(); document.getElementById('srvDocs').textContent=hd.docs_count??'—'; }
+  }catch(e){}
+}
+
+function doLogout(){
+  ['auth_token','auth_name','auth_role'].forEach(function(k){ localStorage.removeItem(k); });
+  window.location.replace('login.html');
+}
+</script>
+</body>
+</html>

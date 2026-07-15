@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>삼성창원병원 진료과별 월별 실적 보고</title>
+<style>
+:root{
+  --blue:#1e40af;--blue-lt:#dbeafe;--blue-md:#3b82f6;
+  --border:#e5e7eb;--bg:#f3f4f6;--gray:#374151;
+  --up:#dc2626;--down:#2563eb;--neu:#6b7280;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Malgun Gothic',sans-serif;background:var(--bg);color:var(--gray);font-size:13px;}
+
+/* ── 헤더 ── */
+.site-header{background:var(--blue);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:10px;}
+.site-header h1{font-size:16px;font-weight:700;}
+.site-header .sub{font-size:11px;opacity:.75;margin-top:1px;}
+
+/* ── 필터바 ── */
+.filter-bar{background:#fff;border-bottom:1px solid var(--border);padding:8px 18px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;}
+.fg{display:flex;flex-direction:column;gap:2px;}
+.fg label{font-size:11px;font-weight:600;color:#6b7280;}
+.fg select,.fg input{border:1px solid var(--border);border-radius:5px;padding:4px 8px;font-size:13px;font-family:inherit;}
+.btn{padding:5px 13px;border-radius:5px;border:none;cursor:pointer;font-size:12px;font-weight:600;}
+.btn-primary{background:var(--blue);color:#fff;}
+.btn-secondary{background:#e5e7eb;color:var(--gray);}
+.btn-green{background:#059669;color:#fff;}
+.btn:hover{opacity:.82;}
+#msg{font-size:11px;color:#6b7280;align-self:center;}
+
+/* ── 워크스페이스 ── */
+.workspace{display:flex;gap:0;height:calc(100vh - 90px);}
+
+/* ── 지표 선택 패널 ── */
+.metric-panel{width:260px;min-width:220px;background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;}
+.panel-hd{padding:8px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.panel-hd span{font-size:12px;font-weight:700;}
+.metric-scroll{flex:1;overflow-y:auto;padding:6px;}
+.cat-block{margin-bottom:6px;}
+.cat-title{font-size:11px;font-weight:700;padding:3px 6px;border-radius:4px;margin-bottom:3px;display:flex;align-items:center;justify-content:space-between;}
+.cat-title .add-all{font-size:10px;cursor:pointer;opacity:.7;font-weight:400;}
+.cat-title .add-all:hover{opacity:1;}
+.cat-inp .cat-title{background:#eff6ff;color:#1e40af;}
+.cat-out .cat-title{background:#f0fdf4;color:#166534;}
+.cat-surg .cat-title{background:#fff1f2;color:#9f1239;}
+.cat-unit .cat-title{background:#fdf4ff;color:#7e22ce;}
+.metric-item{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:4px;border:1px solid var(--border);background:#fafafa;margin-bottom:2px;cursor:pointer;user-select:none;font-size:11px;}
+.metric-item:hover{background:#eff6ff;border-color:#93c5fd;}
+.metric-item.in-use{background:#f0fdf4;border-color:#86efac;color:#166534;}
+.drag-handle{color:#9ca3af;font-size:12px;cursor:grab;}
+.metric-badge{font-size:9px;padding:1px 3px;border-radius:3px;font-weight:700;flex-shrink:0;}
+.badge-inp{background:#dbeafe;color:#1e40af;}
+.badge-out{background:#dcfce7;color:#166534;}
+.badge-surg{background:#fee2e2;color:#991b1b;}
+.badge-unit{background:#f3e8ff;color:#6b21a8;}
+
+/* ── 드롭존 ── */
+.drop-panel{width:220px;min-width:180px;background:#f8faff;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;}
+.drop-hd{padding:8px 10px;border-bottom:1px solid var(--border);background:#eff6ff;}
+.drop-hd span{font-size:12px;font-weight:700;color:var(--blue);}
+.drop-hd .hint{font-size:10px;color:#6b7280;margin-top:1px;}
+.drop-zone{flex:1;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px;min-height:40px;}
+.drop-zone.drag-over{background:#dbeafe;outline:2px dashed var(--blue-md);outline-offset:-3px;border-radius:5px;}
+.drop-empty{font-size:10px;color:#9ca3af;text-align:center;padding:16px 6px;border:2px dashed #d1d5db;border-radius:5px;}
+.selected-item{display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:4px;border:1px solid #93c5fd;background:#fff;font-size:11px;cursor:grab;}
+.selected-item:hover{background:#eff6ff;}
+.selected-item.dragging{opacity:.35;}
+.sel-num{font-size:9px;color:#9ca3af;width:14px;text-align:center;}
+.del-btn{margin-left:auto;color:#9ca3af;cursor:pointer;font-size:13px;line-height:1;flex-shrink:0;}
+.del-btn:hover{color:#ef4444;}
+.drop-actions{padding:6px;border-top:1px solid var(--border);background:#fff;display:flex;flex-direction:column;gap:4px;}
+.drop-actions .btn{width:100%;text-align:center;font-size:12px;}
+
+/* ── 결과 패널 ── */
+.result-panel{flex:1;overflow:auto;padding:12px;}
+.result-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#9ca3af;gap:10px;}
+.result-empty .icon{font-size:44px;}
+
+/* ── 범례/뱃지 ── */
+.legend-bar{display:flex;gap:10px;align-items:center;margin-bottom:10px;font-size:11px;flex-wrap:wrap;}
+.legend-bar .badge{padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;}
+.days-info{background:#fff;border:1px solid var(--border);border-radius:6px;padding:5px 12px;font-size:11px;display:flex;gap:10px;margin-bottom:10px;}
+.days-info span{color:#6b7280;}
+.days-info strong{color:var(--blue);}
+
+/* ── 월별 비교 테이블 ── */
+.tbl-section{background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:12px;}
+.tbl-section-hd{padding:7px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+.tbl-section-hd h3{font-size:12px;font-weight:700;flex:1;}
+.metric-hd-badge{font-size:10px;padding:2px 7px;border-radius:4px;font-weight:700;}
+.tbl-scroll{overflow-x:auto;}
+
+table{width:100%;border-collapse:collapse;font-size:11px;}
+
+/* 3단 헤더 구조 */
+th{padding:5px 6px;text-align:center;font-weight:700;white-space:nowrap;border:1px solid #e5e7eb;}
+th.left{text-align:left;}
+th.hd-dept{background:#374151;color:#fff;font-size:11px;vertical-align:middle;}
+
+/* 월 실적 / 누계 섹션 */
+th.sec-monthly{background:#1e40af;color:#fff;border-bottom:none;}
+th.sec-ytd{background:#0f766e;color:#fff;border-bottom:none;}
+
+/* 비교 그룹 헤더 */
+th.grp-cur{background:#dbeafe;color:#1e40af;}
+th.grp-prev{background:#fef9c3;color:#854d0e;}
+th.grp-yoy{background:#fce7f3;color:#9d174d;}
+th.grp-ytd-cur{background:#ccfbf1;color:#0f766e;}
+th.grp-ytd-prev{background:#fce7f3;color:#9d174d;}
+
+/* 컬럼 헤더 */
+th.col-cur{background:#eff6ff;color:#1e40af;}
+th.col-prev{background:#fefce8;color:#92400e;}
+th.col-yoy{background:#fdf2f8;color:#9d174d;}
+th.col-ytd{background:#f0fdfa;color:#0f766e;}
+th.col-ytd-prev{background:#fdf2f8;color:#9d174d;}
+th.col-diff{background:#f9fafb;color:#374151;font-size:10px;}
+th.col-rate{background:#f9fafb;color:#374151;font-size:10px;}
+th.sortable{cursor:pointer;}
+th.sortable:hover{opacity:.8;}
+th.sort-asc::after{content:" ▲";font-size:8px;color:var(--blue);}
+th.sort-desc::after{content:" ▼";font-size:8px;color:var(--blue);}
+
+td{padding:5px 6px;border:1px solid #f0f0f0;text-align:right;vertical-align:middle;}
+td.dept{text-align:left;font-weight:600;background:#fafafa;border-right:2px solid #e5e7eb;}
+td.val-cur{color:#1e40af;font-weight:600;}
+td.val-prev{color:#92400e;}
+td.val-yoy{color:#9d174d;}
+td.val-ytd{color:#0f766e;font-weight:600;}
+td.val-ytd-prev{color:#9d174d;}
+td.no-data{color:#d1d5db;font-size:10px;}
+
+/* 증감 표시 */
+.diff-up{color:var(--up);font-weight:600;}
+.diff-down{color:var(--down);font-weight:600;}
+.diff-neu{color:var(--neu);}
+.diff-na{color:#d1d5db;font-size:10px;}
+
+tr.total-row td{background:#eff6ff;font-weight:700;border-top:2px solid #bfdbfe;}
+tr:hover td{background:#f8faff;}
+tr.total-row:hover td{background:#dbeafe;}
+
+/* ── 인쇄 모달 ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;overflow-y:auto;}
+.modal-overlay.open{display:block;}
+.modal-box{background:#fff;width:95%;max-width:1100px;margin:16px auto;border-radius:8px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.modal-toolbar{background:#374151;color:#fff;padding:7px 14px;display:flex;align-items:center;gap:8px;}
+.modal-toolbar span{flex:1;font-size:13px;font-weight:600;}
+.print-body{padding:12px;overflow:auto;max-height:85vh;}
+
+/* 인쇄용 테이블 */
+.prt-wrap{overflow-x:auto;margin-bottom:10px;}
+.prt-header{margin-bottom:8px;border-bottom:2px solid var(--blue);padding-bottom:5px;}
+.prt-header h2{font-size:13px;font-weight:700;color:var(--blue);}
+.prt-header p{font-size:10px;color:#555;margin-top:2px;}
+.prt-section{margin-bottom:12px;}
+.prt-section h3{font-size:11px;font-weight:700;background:#eff6ff;padding:3px 8px;border-left:3px solid var(--blue);margin-bottom:4px;}
+.prt-table{width:100%;border-collapse:collapse;font-size:9px;}
+.prt-table th{background:#f3f4f6;padding:4px 5px;text-align:center;border:1px solid #ccc;white-space:nowrap;font-size:9px;}
+.prt-table th.left{text-align:left;}
+.prt-table td{padding:3px 5px;border:1px solid #e0e0e0;text-align:right;font-size:9px;}
+.prt-table td.dept{text-align:left;font-weight:600;}
+.prt-table td.val-cur{color:#1e40af;font-weight:600;}
+.prt-table td.val-ytd{color:#0f766e;font-weight:600;}
+.prt-table .diff-up{color:#dc2626;}
+.prt-table .diff-down{color:#2563eb;}
+.prt-table tr.total-row td{background:#eff6ff;font-weight:700;}
+.prt-table tr:nth-child(even):not(.total-row) td{background:#fafafa;}
+.prt-sec-monthly{background:#1e40af;color:#fff;text-align:center;}
+.prt-sec-ytd{background:#0f766e;color:#fff;text-align:center;}
+
+/* ── 챗봇 패널 ── */
+.chat-toggle{position:fixed;bottom:24px;right:24px;z-index:500;
+  width:52px;height:52px;border-radius:50%;background:var(--blue);
+  color:#fff;border:none;font-size:22px;cursor:pointer;
+  box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;
+  transition:transform .15s;}
+.chat-toggle:hover{transform:scale(1.08);}
+.chat-toggle .badge{position:absolute;top:2px;right:2px;background:#ef4444;
+  color:#fff;font-size:9px;border-radius:8px;padding:1px 5px;font-weight:700;}
+
+.chat-panel{position:fixed;right:0;bottom:0;top:0;width:380px;
+  background:#fff;border-left:1px solid var(--border);
+  display:flex;flex-direction:column;z-index:600;
+  transform:translateX(100%);transition:transform .25s ease;
+  box-shadow:-4px 0 20px rgba(0,0,0,.1);}
+.chat-panel.open{transform:translateX(0);}
+
+.chat-hd{background:var(--blue);color:#fff;padding:10px 14px;
+  display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.chat-hd .title{flex:1;font-size:13px;font-weight:700;}
+.chat-hd .model-tag{font-size:10px;background:rgba(255,255,255,.2);
+  padding:2px 7px;border-radius:10px;}
+.chat-hd .close-btn{background:none;border:none;color:#fff;
+  font-size:18px;cursor:pointer;opacity:.8;padding:0 4px;}
+.chat-hd .close-btn:hover{opacity:1;}
+
+.chat-cfg{padding:6px 10px;background:#f8faff;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.chat-cfg label{font-size:10px;color:#6b7280;font-weight:600;}
+.chat-cfg select,.chat-cfg input{font-size:11px;border:1px solid var(--border);
+  border-radius:4px;padding:2px 6px;font-family:inherit;background:#fff;}
+.chat-cfg input{flex:1;}
+.chat-cfg .icon-btn{background:none;border:none;cursor:pointer;font-size:14px;
+  color:#6b7280;padding:2px;}
+.chat-cfg .icon-btn:hover{color:var(--blue);}
+
+.chat-ctx{padding:6px 10px;background:#fffbeb;border-bottom:1px solid #fde68a;
+  font-size:10px;color:#92400e;display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.chat-ctx .ctx-dot{width:6px;height:6px;border-radius:50%;background:#f59e0b;flex-shrink:0;}
+.chat-ctx.active{background:#f0fdf4;border-bottom-color:#bbf7d0;color:#166534;}
+.chat-ctx.active .ctx-dot{background:#22c55e;}
+
+.chat-messages{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;}
+
+.msg{display:flex;gap:6px;align-items:flex-start;max-width:100%;}
+.msg.user{flex-direction:row-reverse;}
+.msg-avatar{width:28px;height:28px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:13px;}
+.msg.user .msg-avatar{background:#dbeafe;color:#1e40af;}
+.msg.assistant .msg-avatar{background:#f0fdf4;color:#166534;}
+.msg-bubble{max-width:calc(100% - 40px);padding:8px 11px;border-radius:10px;
+  font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;}
+.msg.user .msg-bubble{background:#dbeafe;color:#1e3a8a;border-radius:10px 2px 10px 10px;}
+.msg.assistant .msg-bubble{background:#f3f4f6;color:#374151;border-radius:2px 10px 10px 10px;}
+.msg.assistant.thinking .msg-bubble{background:#fffbeb;color:#92400e;font-style:italic;}
+.msg-time{font-size:9px;color:#9ca3af;margin-top:3px;text-align:right;}
+
+.think-block{background:#fffde7;border:1px solid #fde68a;border-radius:6px;
+  padding:6px 8px;margin-bottom:6px;font-size:10px;color:#78350f;
+  font-style:italic;cursor:pointer;}
+.think-block summary{font-weight:600;font-style:normal;color:#92400e;list-style:none;}
+.think-block summary::before{content:'💭 ';font-style:normal;}
+
+.typing-dots{display:inline-flex;gap:3px;align-items:center;padding:2px 0;}
+.typing-dots span{width:5px;height:5px;border-radius:50%;background:#9ca3af;
+  animation:dot-bounce .9s infinite;}
+.typing-dots span:nth-child(2){animation-delay:.2s;}
+.typing-dots span:nth-child(3){animation-delay:.4s;}
+@keyframes dot-bounce{0%,80%,100%{transform:translateY(0);}40%{transform:translateY(-5px);}}
+
+.chat-input-area{padding:10px;border-top:1px solid var(--border);flex-shrink:0;background:#fff;}
+.chat-input-row{display:flex;gap:6px;align-items:flex-end;}
+.chat-input-row textarea{flex:1;border:1px solid var(--border);border-radius:8px;
+  padding:7px 10px;font-size:12px;font-family:inherit;resize:none;
+  max-height:100px;min-height:36px;line-height:1.5;
+  outline:none;transition:border-color .15s;}
+.chat-input-row textarea:focus{border-color:var(--blue-md);}
+.send-btn{width:34px;height:34px;border-radius:8px;background:var(--blue);
+  color:#fff;border:none;cursor:pointer;font-size:15px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;}
+.send-btn:hover{opacity:.85;}
+.send-btn:disabled{opacity:.4;cursor:not-allowed;}
+.chat-actions{display:flex;gap:6px;margin-top:5px;}
+.chat-actions button{font-size:10px;padding:2px 8px;border-radius:4px;
+  border:1px solid var(--border);background:#f9fafb;color:#6b7280;cursor:pointer;}
+.chat-actions button:hover{background:#eff6ff;color:var(--blue);border-color:#bfdbfe;}
+</style>
+</head>
+<body>
+
+<div class="site-header">
+  <div>
+    <h1>삼성창원병원 — 진료과별 월별 실적 보고</h1>
+    <div class="sub" id="hdr-sub">조회 연월을 선택하고 조회 버튼을 누르세요</div>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div class="fg">
+    <label>조회 연도</label>
+    <select id="sel-year"></select>
+  </div>
+  <div class="fg">
+    <label>조회 월</label>
+    <select id="sel-month"></select>
+  </div>
+  <div class="fg">
+    <label>진료과</label>
+    <select id="dept-sel"><option value="">전체</option></select>
+  </div>
+  <button class="btn btn-primary" onclick="loadReport()">조회</button>
+  <button class="btn btn-green" onclick="openPrintModal()">🖨 인쇄 미리보기</button>
+  <span id="msg"></span>
+</div>
+
+<div class="workspace">
+  <!-- 지표 목록 -->
+  <div class="metric-panel">
+    <div class="panel-hd">
+      <span>📋 지표 목록</span>
+      <span style="font-size:10px;color:#9ca3af">클릭/드래그로 선택</span>
+    </div>
+    <div class="metric-scroll" id="metric-list"></div>
+  </div>
+
+  <!-- 선택 드롭존 -->
+  <div class="drop-panel">
+    <div class="drop-hd">
+      <span>✅ 선택된 지표</span>
+      <div class="hint">순서 드래그로 조정</div>
+    </div>
+    <div class="drop-zone" id="drop-zone">
+      <div class="drop-empty" id="drop-empty">목록에서 지표를 선택하세요</div>
+    </div>
+    <div class="drop-actions">
+      <button class="btn btn-primary" onclick="applyMetrics()">▶ 적용</button>
+      <button class="btn btn-secondary" onclick="clearSelected()">초기화</button>
+    </div>
+  </div>
+
+  <!-- 결과 패널 -->
+  <div class="result-panel" id="result-panel">
+    <div class="result-empty">
+      <div class="icon">📊</div>
+      <p>지표를 선택하고 <strong>적용</strong> 버튼을 누르세요</p>
+    </div>
+  </div>
+</div>
+
+<!-- ── 챗봇 토글 버튼 ── -->
+<button class="chat-toggle" onclick="toggleChat()" title="AI 데이터 챗봇">
+  💬
+</button>
+
+<!-- ── 챗봇 패널 ── -->
+<div class="chat-panel" id="chat-panel">
+  <div class="chat-hd">
+    <span style="font-size:16px">🤖</span>
+    <div class="title">데이터 분석 챗봇</div>
+    <span class="model-tag" id="chat-model-tag">qwen3.6:35b-a3b</span>
+    <button class="close-btn" onclick="toggleChat()">✕</button>
+  </div>
+
+  <div class="chat-cfg">
+    <label>백엔드</label>
+    <input type="text" id="cfg-api" value="http://localhost:8000" style="width:160px" title="FastAPI 백엔드 URL">
+    <button class="icon-btn" onclick="checkBackend()" title="연결 확인">🔌</button>
+    <button class="icon-btn" onclick="clearChat()" title="대화 초기화">🗑</button>
+    <span id="backend-status" style="font-size:10px;color:#6b7280"></span>
+  </div>
+
+  <div class="chat-ctx" id="chat-ctx">
+    <span class="ctx-dot"></span>
+    <span id="chat-ctx-text">데이터를 조회하고 지표를 적용하면 데이터 기반 답변이 가능합니다</span>
+  </div>
+
+  <div class="chat-messages" id="chat-messages">
+    <div class="msg assistant">
+      <div class="msg-avatar">🤖</div>
+      <div>
+        <div class="msg-bubble">안녕하세요! 삼성창원병원 실적 데이터 분석 챗봇입니다.<br><br>
+왼쪽에서 데이터를 조회하고 지표를 적용한 뒤 질문해 주시면 데이터를 바탕으로 분석해 드립니다.<br><br>
+예시 질문:<br>
+• 이번 달 실입원이 가장 많은 진료과는?<br>
+• 외래 환자수 전체 합계는?<br>
+• 전년동기 대비 수술 증감 현황을 설명해줘</div>
+        <div class="msg-time">시스템</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-input-area">
+    <div class="chat-input-row">
+      <textarea id="chat-input" placeholder="데이터에 대해 질문하세요... (Enter: 전송, Shift+Enter: 줄바꿈)"
+        rows="1" onkeydown="handleChatKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendChatMessage()">▶</button>
+    </div>
+    <div class="chat-actions">
+      <button onclick="askPreset('이번 달 실적을 진료과별로 요약해줘')">📊 월간 요약</button>
+      <button onclick="askPreset('실적이 가장 높은 진료과 TOP3는?')">🏆 TOP3</button>
+      <button onclick="askPreset('전년동기 대비 증감이 큰 진료과와 지표를 알려줘')">📈 증감 분석</button>
+      <button onclick="clearChat()">🗑 초기화</button>
+    </div>
+  </div>
+</div>
+
+<!-- 인쇄 미리보기 모달 -->
+<div class="modal-overlay" id="print-modal">
+  <div class="modal-box">
+    <div class="modal-toolbar">
+      <span>🖨 인쇄 미리보기</span>
+      <button class="btn btn-primary" onclick="doPrint()" style="padding:3px 10px;font-size:11px;">인쇄</button>
+      <button class="btn btn-secondary" onclick="closeModal()" style="padding:3px 10px;font-size:11px;margin-left:5px;">닫기</button>
+    </div>
+    <div class="print-body" id="print-content"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+// 지표 메타데이터
+// ════════════════════════════════════════════════════
+const METRICS = [
+  {id:'재원_전체_평균',      label:'재원 (전체)',    cat:'inp', fmt:'f', badge:'badge-inp', avgBasis:'입원일수'},
+  {id:'재원_외래경유_평균',  label:'재원 (외래경유)',cat:'inp', fmt:'f', badge:'badge-inp', avgBasis:'입원일수'},
+  {id:'재원_응급경유_평균',  label:'재원 (응급경유)',cat:'inp', fmt:'f', badge:'badge-inp', avgBasis:'입원일수'},
+  {id:'실입원_전체',         label:'실입원 (합계)',     cat:'inp', fmt:'i', badge:'badge-inp'},
+  {id:'실입원_전체_평균',    label:'실입원 (일평균)',   cat:'inp', fmt:'f', badge:'badge-inp', avgBasis:'입원일수'},
+  {id:'실입원_외래경유',     label:'실입원 (외래경유)', cat:'inp', fmt:'i', badge:'badge-inp'},
+  {id:'실입원_응급경유',     label:'실입원 (응급경유)', cat:'inp', fmt:'i', badge:'badge-inp'},
+  {id:'실퇴원_전체',         label:'실퇴원 (합계)',     cat:'inp', fmt:'i', badge:'badge-inp'},
+  {id:'실퇴원_전체_평균',    label:'실퇴원 (일평균)',   cat:'inp', fmt:'f', badge:'badge-inp', avgBasis:'입원일수'},
+  {id:'실퇴원_외래경유',     label:'실퇴원 (외래경유)', cat:'inp', fmt:'i', badge:'badge-inp'},
+  {id:'실퇴원_응급경유',     label:'실퇴원 (응급경유)', cat:'inp', fmt:'i', badge:'badge-inp'},
+  {id:'외래_전체',           label:'외래 (합계)',    cat:'out', fmt:'i', badge:'badge-out'},
+  {id:'외래_전체_평균',      label:'외래 (일평균)',  cat:'out', fmt:'f', badge:'badge-out', avgBasis:'경영일수'},
+  {id:'외래_신환',           label:'신환 (합계)',    cat:'out', fmt:'i', badge:'badge-out'},
+  {id:'외래_신환_평균',      label:'신환 (일평균)',  cat:'out', fmt:'f', badge:'badge-out', avgBasis:'경영일수'},
+  {id:'외래_과초진',         label:'과초진',         cat:'out', fmt:'i', badge:'badge-out'},
+  {id:'외래_재초진',         label:'재초진',         cat:'out', fmt:'i', badge:'badge-out'},
+  {id:'외래_재진',           label:'재진',           cat:'out', fmt:'i', badge:'badge-out'},
+  {id:'예약_전체',           label:'예약 (합계)',    cat:'out', fmt:'i', badge:'badge-out'},
+  {id:'예약',                label:'예약',           cat:'out', fmt:'i', badge:'badge-out'},
+  {id:'당접',                label:'당접',           cat:'out', fmt:'i', badge:'badge-out'},
+  {id:'수술_전체',           label:'수술 (합계)',    cat:'surg',fmt:'i', badge:'badge-surg'},
+  {id:'수술_전체_평균',      label:'수술 (일평균)',  cat:'surg',fmt:'f', badge:'badge-surg', avgBasis:'경영일수'},
+  {id:'수술_일반',           label:'수술-일반',      cat:'surg',fmt:'i', badge:'badge-surg'},
+  {id:'수술_DSC',            label:'수술-DSC',       cat:'surg',fmt:'i', badge:'badge-surg'},
+  {id:'수술_로봇',           label:'수술-로봇',      cat:'surg',fmt:'i', badge:'badge-surg'},
+  {id:'unit_전체',           label:'UNIT (전체)',    cat:'unit',fmt:'i', badge:'badge-unit'},
+  {id:'unit_오전',           label:'UNIT (오전)',    cat:'unit',fmt:'i', badge:'badge-unit'},
+  {id:'unit_오후',           label:'UNIT (오후)',    cat:'unit',fmt:'i', badge:'badge-unit'},
+  {id:'capa_전체',           label:'CAPA (전체)',    cat:'unit',fmt:'i', badge:'badge-unit'},
+  {id:'capa_오전',           label:'CAPA (오전)',    cat:'unit',fmt:'i', badge:'badge-unit'},
+  {id:'capa_오후',           label:'CAPA (오후)',    cat:'unit',fmt:'i', badge:'badge-unit'},
+];
+
+const CAT_META = {
+  inp:  {label:'입원 지표',  cls:'cat-inp'},
+  out:  {label:'외래 지표',  cls:'cat-out'},
+  surg: {label:'수술 지표',  cls:'cat-surg'},
+  unit: {label:'UNIT·CAPA', cls:'cat-unit'},
+};
+const METRIC_MAP = Object.fromEntries(METRICS.map(m=>[m.id,m]));
+
+// ════════════════════════════════════════════════════
+// 상태
+// ════════════════════════════════════════════════════
+let G = { data:null, selected:[], applied:[], sortField:null, sortDir:'desc' };
+
+// ════════════════════════════════════════════════════
+// 연도/월 셀렉터 초기화
+// ════════════════════════════════════════════════════
+(function initSelectors(){
+  const ySel = document.getElementById('sel-year');
+  const mSel = document.getElementById('sel-month');
+  const cur = new Date();
+  for(let y = cur.getFullYear()+1; y >= 2020; y--){
+    const o = document.createElement('option');
+    o.value = y; o.textContent = y+'년';
+    if(y===2026) o.selected=true;
+    ySel.appendChild(o);
+  }
+  for(let m=1;m<=12;m++){
+    const o = document.createElement('option');
+    o.value=m; o.textContent=m+'월';
+    if(m===4) o.selected=true;
+    mSel.appendChild(o);
+  }
+})();
+
+// ════════════════════════════════════════════════════
+// 지표 목록 렌더링
+// ════════════════════════════════════════════════════
+function renderMetricList(){
+  const container = document.getElementById('metric-list');
+  container.innerHTML='';
+  ['inp','out','surg','unit'].forEach(cat=>{
+    const items = METRICS.filter(m=>m.cat===cat);
+    const meta = CAT_META[cat];
+    const block = document.createElement('div');
+    block.className=`cat-block ${meta.cls}`;
+    block.innerHTML=`<div class="cat-title"><span>${meta.label}</span>
+      <span class="add-all" onclick="addAllCat('${cat}')">전체추가 +</span></div>`;
+    items.forEach(m=>{
+      const div=document.createElement('div');
+      div.className='metric-item'+(G.selected.includes(m.id)?' in-use':'');
+      div.id='src-'+m.id;
+      div.draggable=true;
+      div.dataset.id=m.id;
+      div.innerHTML=`<span class="drag-handle">⠿</span>
+        <span style="flex:1">${m.label}</span>
+        <span class="metric-badge ${m.badge}">${cat.toUpperCase()}</span>`;
+      div.addEventListener('dragstart',e=>{
+        e.dataTransfer.setData('text/plain',JSON.stringify({from:'list',id:m.id}));
+        div.classList.add('dragging');
+      });
+      div.addEventListener('dragend',()=>div.classList.remove('dragging'));
+      div.addEventListener('click',()=>toggleMetric(m.id));
+      block.appendChild(div);
+    });
+    container.appendChild(block);
+  });
+}
+
+function addAllCat(cat){
+  METRICS.filter(m=>m.cat===cat&&!G.selected.includes(m.id)).forEach(m=>G.selected.push(m.id));
+  renderSelected(); renderMetricList();
+}
+
+// ════════════════════════════════════════════════════
+// 드롭존 렌더링
+// ════════════════════════════════════════════════════
+function renderSelected(){
+  const zone=document.getElementById('drop-zone');
+  zone.querySelectorAll('.selected-item').forEach(el=>el.remove());
+  const empty=document.getElementById('drop-empty');
+  if(!G.selected.length){empty.style.display='';return;}
+  empty.style.display='none';
+  G.selected.forEach((id,idx)=>{
+    const m=METRIC_MAP[id]; if(!m)return;
+    const div=document.createElement('div');
+    div.className='selected-item'; div.draggable=true; div.dataset.id=id;
+    div.innerHTML=`<span class="sel-num">${idx+1}</span>
+      <span class="metric-badge ${m.badge}">${m.cat.toUpperCase()}</span>
+      <span style="flex:1;font-size:10px">${m.label}</span>
+      <span class="del-btn" onclick="removeMetric('${id}')">×</span>`;
+    div.addEventListener('dragstart',e=>{
+      e.dataTransfer.setData('text/plain',JSON.stringify({from:'selected',id,idx}));
+      div.classList.add('dragging');
+    });
+    div.addEventListener('dragend',()=>{div.classList.remove('dragging');syncSelectedFromDOM();});
+    div.addEventListener('dragover',e=>{
+      e.preventDefault();
+      const drag=zone.querySelector('.dragging');
+      if(drag&&drag!==div){
+        const mid=div.getBoundingClientRect().top+div.getBoundingClientRect().height/2;
+        if(e.clientY<mid) zone.insertBefore(drag,div); else zone.insertBefore(drag,div.nextSibling);
+      }
+    });
+    zone.appendChild(div);
+  });
+}
+
+const dropZone=document.getElementById('drop-zone');
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag-over');});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop',e=>{
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  try{
+    const d=JSON.parse(e.dataTransfer.getData('text/plain'));
+    if(d.from==='list'&&!G.selected.includes(d.id)){G.selected.push(d.id);renderSelected();renderMetricList();}
+    else if(d.from==='selected') syncSelectedFromDOM();
+  }catch{}
+});
+
+function syncSelectedFromDOM(){
+  G.selected=[...dropZone.querySelectorAll('.selected-item')].map(el=>el.dataset.id);
+  renderSelected();
+}
+function toggleMetric(id){if(G.selected.includes(id))removeMetric(id);else{G.selected.push(id);renderSelected();renderMetricList();}}
+function removeMetric(id){G.selected=G.selected.filter(s=>s!==id);renderSelected();renderMetricList();}
+function clearSelected(){G.selected=[];G.applied=[];renderSelected();renderMetricList();showEmpty();}
+function showEmpty(){document.getElementById('result-panel').innerHTML=
+  `<div class="result-empty"><div class="icon">📊</div><p>지표를 선택하고 <strong>적용</strong> 버튼을 누르세요</p></div>`;}
+
+// ════════════════════════════════════════════════════
+// 포맷 유틸
+// ════════════════════════════════════════════════════
+const fmt  = v => (v==null||isNaN(v)) ? null : Number(v).toLocaleString('ko-KR');
+const fmtF = (v,d=1) => (v==null||isNaN(v)) ? null : Number(v).toFixed(d);
+
+// 안전한 숫자 추출: undefined/NaN → null
+const safeN = v => { const n=parseFloat(v); return isNaN(n)?null:n; };
+
+function diffHTML(cur, prev, isF){
+  if(cur==null||prev==null) return '<span class="diff-na">-</span>';
+  const d = isF ? +(cur-prev).toFixed(1) : cur-prev;
+  const sign = d>0?'▲':d<0?'▼':'';
+  const cls  = d>0?'diff-up':d<0?'diff-down':'diff-neu';
+  const val  = isF?Math.abs(d).toFixed(1):Math.abs(d).toLocaleString('ko-KR');
+  return `<span class="${cls}">${sign}${val}</span>`;
+}
+
+function rateHTML(cur, prev){
+  if(cur==null||prev==null||prev===0) return '<span class="diff-na">-</span>';
+  const r = ((cur-prev)/Math.abs(prev)*100);
+  const sign=r>0?'▲':r<0?'▼':'';
+  const cls =r>0?'diff-up':r<0?'diff-down':'diff-neu';
+  return `<span class="${cls}">${sign}${Math.abs(r).toFixed(1)}%</span>`;
+}
+
+// ════════════════════════════════════════════════════
+// 데이터 조회
+// ════════════════════════════════════════════════════
+async function loadReport(){
+  document.getElementById('msg').textContent='로드 중…';
+  const year  = +document.getElementById('sel-year').value;
+  const month = +document.getElementById('sel-month').value;
+  const dept  = document.getElementById('dept-sel').value;
+  try{
+    const res=await fetch(`report_data.json?t=${Date.now()}`);
+    if(!res.ok) throw new Error('report_data.json 없음 — build_report.py 실행 필요');
+    const raw=await res.json();
+    if(raw.mode!=='monthly') throw new Error('월별 모드 JSON이 아닙니다. build_report.py --year --month 로 실행하세요.');
+
+    // 진료과 필터
+    const filterDept=r=>!dept||r.진료과코드===dept;
+    G.data = {...raw, data:(raw.data||[]).filter(filterDept)};
+
+    // 연도·월 뱃지 갱신
+    const pd=raw.period_days||{};
+    const m=pd['당월']||{};
+    document.getElementById('hdr-sub').textContent=
+      `${raw.year}년 ${raw.month}월 | 당월: 입원일수 ${m.입원일수||0}일 / 경영일수 ${m.경영일수||0}일 | 생성: ${raw.generated_at}`;
+
+    // 진료과 드롭다운
+    const sel=document.getElementById('dept-sel');
+    if(sel.options.length<=1)(raw.dept_list||[]).forEach(d=>{
+      const o=document.createElement('option');o.value=d.code;o.textContent=d.name;sel.appendChild(o);
+    });
+
+    document.getElementById('msg').textContent='✔ 로드 완료 — 지표를 선택하고 적용하세요';
+    if(G.applied.length) renderResult();
+  }catch(e){document.getElementById('msg').textContent='오류: '+e.message;}
+}
+
+// ════════════════════════════════════════════════════
+// 적용 → 결과 렌더링
+// ════════════════════════════════════════════════════
+function renderResult(){
+  if(!G.data||!G.applied.length) return;
+  const d=G.data;
+  const pd=d.period_days||{};
+  const metrics=G.applied.map(id=>METRIC_MAP[id]).filter(Boolean);
+
+  // 정렬
+  let rows=[...d.data];
+  if(G.sortField){
+    const [mId,pLabel]=G.sortField.split('||');
+    rows.sort((a,b)=>{
+      const av=parseFloat((a[pLabel]||{})[mId])||0;
+      const bv=parseFloat((b[pLabel]||{})[mId])||0;
+      return G.sortDir==='asc'?av-bv:bv-av;
+    });
+  }
+
+  // 합계 계산
+  const totals={};
+  ['당월','전월','전년동기','누계','전년누계'].forEach(p=>{
+    totals[p]={};
+    metrics.forEach(m=>{
+      const isF=m.fmt==='f';
+      if(!isF){
+        // 데이터가 하나라도 있는 경우만 합계 계산, 전부 null이면 null
+        const vals=rows.map(r=>safeN((r[p]||{})[m.id])).filter(v=>v!==null);
+        totals[p][m.id]=vals.length?vals.reduce((s,v)=>s+v,0):null;
+      } else {
+        const days=(pd[p]||{})[(m.avgBasis==='입원일수'?'입원일수':'경영일수')]||0;
+        const baseId=m.id.replace('_평균','_전체').replace('재원_전체_전체','재원_전체_합');
+        const vals=rows.map(r=>safeN((r[p]||{})[baseId])).filter(v=>v!==null);
+        const baseSum=vals.length?vals.reduce((s,v)=>s+v,0):null;
+        totals[p][m.id]=(baseSum!==null&&days)?+(baseSum/days).toFixed(1):null;
+      }
+    });
+  });
+
+  // 기간 정보 렌더링
+  const pInfo=Object.entries(pd).map(([k,v])=>
+    `<span><strong>${k}</strong>: ${v.from.slice(4,6)}/${v.from.slice(6,8)}~${v.to.slice(4,6)}/${v.to.slice(6,8)} (입원${v.입원일수}일 경영${v.경영일수}일)</span>`
+  ).join('');
+
+  const legend=`
+    <div class="days-info">${pInfo}</div>
+    <div class="legend-bar">
+      <span style="font-size:11px;font-weight:700;">범례:</span>
+      <span class="badge" style="background:#dbeafe;color:#1e40af">당월</span>
+      <span class="badge" style="background:#fef9c3;color:#854d0e">전월</span>
+      <span class="badge" style="background:#fce7f3;color:#9d174d">전년동기</span>
+      <span class="badge" style="background:#ccfbf1;color:#0f766e">누계</span>
+      <span style="color:#dc2626;font-weight:700">▲ 증가</span>
+      <span style="color:#2563eb;font-weight:700">▼ 감소</span>
+      <span style="font-size:11px;color:#6b7280">* 데이터 없는 기간은 '-' 표시</span>
+    </div>`;
+
+  // 지표별 테이블 생성
+  const tables = metrics.map(m => buildMetricTable(m, rows, totals, pd)).join('');
+
+  document.getElementById('result-panel').innerHTML = legend + tables;
+}
+
+function buildMetricTable(m, rows, totals, pd){
+  const isF = m.fmt==='f';
+  const catColors={inp:'#3b82f6',out:'#22c55e',surg:'#ef4444',unit:'#a855f7'};
+  const catBg={inp:'#eff6ff',out:'#f0fdf4',surg:'#fff1f2',unit:'#fdf4ff'};
+  const catFg={inp:'#1e40af',out:'#166534',surg:'#9f1239',unit:'#7e22ce'};
+  const color=catColors[m.cat];
+  const bg=catBg[m.cat]; const fg=catFg[m.cat];
+
+  const basis=m.avgBasis?`(${m.avgBasis} 기준)`:'';
+  const avgHint=m.avgBasis?`<br><small style="font-weight:400;font-size:9px">${m.avgBasis} 기준</small>`:'';
+
+  // 테이블 헤더 3단
+  const H1=`
+    <tr>
+      <th class="hd-dept" rowspan="3" style="min-width:80px">진료과</th>
+      <th colspan="7" class="sec-monthly">월 실적</th>
+      <th colspan="4" class="sec-ytd">누계 실적</th>
+    </tr>`;
+
+  const H2=`
+    <tr>
+      <th colspan="1" class="grp-cur">당월</th>
+      <th colspan="3" class="grp-prev">전월 대비</th>
+      <th colspan="3" class="grp-yoy">전년동기 대비</th>
+      <th colspan="1" class="grp-ytd-cur">당년누계</th>
+      <th colspan="3" class="grp-ytd-prev">전년누계 대비</th>
+    </tr>`;
+
+  const thSort=(label,pLabel)=>{
+    const key=`${m.id}||${pLabel}`;
+    const active=G.sortField===key;
+    const cls=active?(G.sortDir==='asc'?' sort-asc':' sort-desc'):'';
+    return `<th class="col-${pLabel.replace('당월','cur').replace('전월','prev').replace('전년동기','yoy').replace('누계','ytd').replace('전년누계','ytdp')} sortable${cls}"
+      onclick="sortBy('${key}')">${label}</th>`;
+  };
+
+  const H3=`
+    <tr>
+      ${thSort('실적','당월')}
+      <th class="col-prev">전월 실적</th>
+      <th class="col-diff">증감</th>
+      <th class="col-rate">증감률</th>
+      <th class="col-yoy">전년동기 실적</th>
+      <th class="col-diff">증감</th>
+      <th class="col-rate">증감률</th>
+      ${thSort('실적','누계')}
+      <th class="col-ytd-prev">전년누계 실적</th>
+      <th class="col-diff">증감</th>
+      <th class="col-rate">증감률</th>
+    </tr>`;
+
+  // 데이터 행
+  const bodyRows=rows.map(r=>{
+    const cur  =safeN((r['당월']   ||{})[m.id]);
+    const prev =safeN((r['전월']   ||{})[m.id]);
+    const yoy  =safeN((r['전년동기']||{})[m.id]);
+    const ytd  =safeN((r['누계']   ||{})[m.id]);
+    const ytdP =safeN((r['전년누계']||{})[m.id]);
+
+    const _v=(v)=>v==null?'<span class="diff-na">-</span>':`<strong>${isF?fmtF(v):fmt(v)}</strong>`;
+    const _prev=(v)=>v==null?'<span class="diff-na">-</span>':(isF?fmtF(v):fmt(v));
+
+    return `<tr>
+      <td class="dept">${r.진료과명}</td>
+      <td class="val-cur">${_v(cur)}</td>
+      <td class="val-prev">${_prev(prev)}</td>
+      <td>${diffHTML(cur,prev,isF)}</td>
+      <td>${rateHTML(cur,prev)}</td>
+      <td class="val-yoy">${_prev(yoy)}</td>
+      <td>${diffHTML(cur,yoy,isF)}</td>
+      <td>${rateHTML(cur,yoy)}</td>
+      <td class="val-ytd">${_v(ytd)}</td>
+      <td class="val-ytd-prev">${_prev(ytdP)}</td>
+      <td>${diffHTML(ytd,ytdP,isF)}</td>
+      <td>${rateHTML(ytd,ytdP)}</td>
+    </tr>`;
+  }).join('');
+
+  // 합계 행
+  const tc=totals;
+  const _tv=(p)=>{const v=tc[p][m.id];return v==null?'<span class="diff-na">-</span>':`<strong>${isF?fmtF(v):fmt(v)}</strong>`};
+  const _tpv=(p)=>{const v=tc[p][m.id];return v==null?'<span class="diff-na">-</span>':(isF?fmtF(v):fmt(v))};
+
+  const totalRow=`<tr class="total-row">
+    <td class="dept">합 계</td>
+    <td class="val-cur">${_tv('당월')}</td>
+    <td class="val-prev">${_tpv('전월')}</td>
+    <td>${diffHTML(tc['당월'][m.id],tc['전월'][m.id],isF)}</td>
+    <td>${rateHTML(tc['당월'][m.id],tc['전월'][m.id])}</td>
+    <td class="val-yoy">${_tpv('전년동기')}</td>
+    <td>${diffHTML(tc['당월'][m.id],tc['전년동기'][m.id],isF)}</td>
+    <td>${rateHTML(tc['당월'][m.id],tc['전년동기'][m.id])}</td>
+    <td class="val-ytd">${_tv('누계')}</td>
+    <td class="val-ytd-prev">${_tpv('전년누계')}</td>
+    <td>${diffHTML(tc['누계'][m.id],tc['전년누계'][m.id],isF)}</td>
+    <td>${rateHTML(tc['누계'][m.id],tc['전년누계'][m.id])}</td>
+  </tr>`;
+
+  return `
+    <div class="tbl-section">
+      <div class="tbl-section-hd">
+        <h3>${m.label} ${basis}</h3>
+        <span class="metric-hd-badge" style="background:${bg};color:${fg}">${m.cat.toUpperCase()}</span>
+      </div>
+      <div class="tbl-scroll">
+        <table><thead>${H1}${H2}${H3}</thead>
+          <tbody>${bodyRows}${totalRow}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function sortBy(key){
+  G.sortDir = G.sortField===key?(G.sortDir==='asc'?'desc':'asc'):'desc';
+  G.sortField=key;
+  renderResult();
+}
+
+// ════════════════════════════════════════════════════
+// 인쇄 미리보기
+// ════════════════════════════════════════════════════
+function buildPrintHTML(){
+  if(!G.data||!G.applied.length) return '<p style="padding:16px;color:#999">데이터 없음</p>';
+  const d=G.data; const pd=d.period_days||{};
+  const metrics=G.applied.map(id=>METRIC_MAP[id]).filter(Boolean);
+  const year=d.year; const month=d.month;
+  const deptName=document.getElementById('dept-sel').selectedOptions[0].text;
+
+  let rows=[...d.data];
+  const totals={};
+  ['당월','전월','전년동기','누계','전년누계'].forEach(p=>{
+    totals[p]={};
+    metrics.forEach(m=>{
+      const isF=m.fmt==='f';
+      if(!isF){totals[p][m.id]=rows.reduce((s,r)=>s+(parseFloat((r[p]||{})[m.id])||0),0);}
+      else{
+        const days=(pd[p]||{})[(m.avgBasis==='입원일수'?'입원일수':'경영일수')]||0;
+        const baseId=m.id.replace('_평균','_전체').replace('재원_전체_전체','재원_전체_합');
+        const baseSum=rows.reduce((s,r)=>s+(parseFloat((r[p]||{})[baseId])||0),0);
+        totals[p][m.id]=days?+(baseSum/days).toFixed(1):null;
+      }
+    });
+  });
+
+  const mPd=pd['당월']||{};
+  const periodDesc=`당월(${year}.${String(month).padStart(2,'0')}) | 입원일수 ${mPd.입원일수||0}일 / 경영일수 ${mPd.경영일수||0}일`;
+
+  const header=`
+    <div class="prt-header">
+      <h2>삼성창원병원 진료과별 월별 실적 보고</h2>
+      <p>${year}년 ${month}월 | 진료과: ${deptName} | ${periodDesc} | 생성: ${d.generated_at}</p>
+    </div>`;
+
+  const tables=metrics.map(m=>{
+    const isF=m.fmt==='f';
+    const _v=(p,r)=>{const v=parseFloat((r[p]||{})[m.id])??null;return v==null?'-':isF?fmtF(v):fmt(v);};
+    const _tv=(p)=>{const v=totals[p][m.id];return v==null?'-':isF?fmtF(v):fmt(v);};
+    const _d=(a,b)=>{
+      const va=parseFloat(a)??null, vb=parseFloat(b)??null;
+      if(va==null||vb==null||a==='-'||b==='-')return '-';
+      const diff=isF?+(va-vb).toFixed(1):va-vb;
+      const sign=diff>0?'▲':diff<0?'▼':'';
+      const cls=diff>0?'diff-up':diff<0?'diff-down':'';
+      return `<span class="${cls}">${sign}${isF?Math.abs(diff).toFixed(1):Math.abs(diff).toLocaleString('ko-KR')}</span>`;
+    };
+    const _r=(a,b)=>{
+      const va=parseFloat(a)??null, vb=parseFloat(b)??null;
+      if(va==null||vb==null||vb===0||a==='-'||b==='-')return '-';
+      const r=(va-vb)/Math.abs(vb)*100;
+      const sign=r>0?'▲':r<0?'▼':'';
+      const cls=r>0?'diff-up':r<0?'diff-down':'';
+      return `<span class="${cls}">${sign}${Math.abs(r).toFixed(1)}%</span>`;
+    };
+
+    const bodyRows=rows.map(r=>{
+      const cur=_v('당월',r), prev=_v('전월',r), yoy=_v('전년동기',r);
+      const ytd=_v('누계',r), ytdP=_v('전년누계',r);
+      return `<tr>
+        <td class="dept">${r.진료과명}</td>
+        <td class="val-cur">${cur}</td>
+        <td class="val-prev">${prev}</td>
+        <td>${_d(cur,prev)}</td><td>${_r(cur,prev)}</td>
+        <td class="val-yoy">${yoy}</td>
+        <td>${_d(cur,yoy)}</td><td>${_r(cur,yoy)}</td>
+        <td class="val-ytd">${ytd}</td>
+        <td class="val-ytd-prev">${ytdP}</td>
+        <td>${_d(ytd,ytdP)}</td><td>${_r(ytd,ytdP)}</td>
+      </tr>`;
+    }).join('');
+
+    const tc=totals;
+    const tc_=p=>_tv(p);
+    const cur=tc_('당월'), prev=tc_('전월'), yoy=tc_('전년동기'), ytd=tc_('누계'), ytdP=tc_('전년누계');
+    const totalRow=`<tr class="total-row">
+      <td class="dept">합계</td>
+      <td class="val-cur">${cur}</td>
+      <td class="val-prev">${prev}</td>
+      <td>${_d(cur,prev)}</td><td>${_r(cur,prev)}</td>
+      <td class="val-yoy">${yoy}</td>
+      <td>${_d(cur,yoy)}</td><td>${_r(cur,yoy)}</td>
+      <td class="val-ytd">${ytd}</td>
+      <td class="val-ytd-prev">${ytdP}</td>
+      <td>${_d(ytd,ytdP)}</td><td>${_r(ytd,ytdP)}</td>
+    </tr>`;
+
+    return `<div class="prt-section">
+      <h3>${m.label}${m.avgBasis?' ('+m.avgBasis+' 기준)':''}</h3>
+      <div class="prt-wrap">
+        <table class="prt-table">
+          <thead>
+            <tr>
+              <th class="left" rowspan="3">진료과</th>
+              <th colspan="7" class="prt-sec-monthly">월 실적</th>
+              <th colspan="4" class="prt-sec-ytd">누계 실적</th>
+            </tr>
+            <tr>
+              <th colspan="1">당월</th><th colspan="3">전월 대비</th><th colspan="3">전년동기 대비</th>
+              <th colspan="1">당년누계</th><th colspan="3">전년누계 대비</th>
+            </tr>
+            <tr>
+              <th>실적</th><th>전월</th><th>증감</th><th>증감률</th>
+              <th>전년동기</th><th>증감</th><th>증감률</th>
+              <th>실적</th><th>전년누계</th><th>증감</th><th>증감률</th>
+            </tr>
+          </thead>
+          <tbody>${bodyRows}${totalRow}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }).join('');
+
+  return header + tables;
+}
+
+function openPrintModal(){
+  document.getElementById('print-content').innerHTML=buildPrintHTML();
+  document.getElementById('print-modal').classList.add('open');
+}
+function closeModal(){document.getElementById('print-modal').classList.remove('open');}
+function doPrint(){
+  const html=document.getElementById('print-content').innerHTML;
+  const win=window.open('','_blank','width=1100,height=800');
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
+    <title>삼성창원병원 실적 보고</title>
+    <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Malgun Gothic',sans-serif;font-size:9px;color:#111;padding:10px;}
+    .prt-header{margin-bottom:8px;border-bottom:2px solid #1e40af;padding-bottom:4px;}
+    .prt-header h2{font-size:12px;font-weight:700;color:#1e40af;}
+    .prt-header p{font-size:9px;color:#555;margin-top:2px;}
+    .prt-section{margin-bottom:10px;}
+    .prt-section h3{font-size:10px;font-weight:700;background:#eff6ff;padding:2px 6px;border-left:3px solid #1e40af;margin-bottom:3px;}
+    .prt-wrap{overflow-x:visible;}
+    table{width:100%;border-collapse:collapse;}
+    th{background:#f3f4f6;padding:3px 4px;text-align:center;border:1px solid #ccc;white-space:nowrap;font-size:8.5px;}
+    th.left{text-align:left;}
+    .prt-sec-monthly{background:#1e40af;color:#fff;}
+    .prt-sec-ytd{background:#0f766e;color:#fff;}
+    td{padding:2px 4px;border:1px solid #e0e0e0;text-align:right;font-size:8.5px;}
+    td.dept{text-align:left;font-weight:600;}
+    td.val-cur{color:#1e40af;font-weight:700;}
+    td.val-ytd{color:#0f766e;font-weight:700;}
+    td.val-prev{color:#92400e;}
+    td.val-yoy{color:#9d174d;}
+    td.val-ytd-prev{color:#9d174d;}
+    .diff-up{color:#dc2626;font-weight:600;}
+    .diff-down{color:#2563eb;font-weight:600;}
+    tr.total-row td{background:#eff6ff;font-weight:700;border-top:2px solid #bfdbfe;}
+    tr:nth-child(even):not(.total-row) td{background:#fafafa;}
+    @page{size:A4 landscape;margin:8mm;}
+    </style></head><body>${html}</body></html>`);
+  win.document.close(); win.focus();
+  setTimeout(()=>win.print(),400);
+}
+
+// ════════════════════════════════════════════════════
+// 챗봇
+// ════════════════════════════════════════════════════
+let chatHistory = [];   // {role, content}
+let chatStreaming = false;
+
+function toggleChat() {
+  const panel = document.getElementById('chat-panel');
+  panel.classList.toggle('open');
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+function handleChatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
+}
+
+function askPreset(q) {
+  document.getElementById('chat-input').value = q;
+  sendChatMessage();
+}
+
+function clearChat() {
+  chatHistory = [];
+  const box = document.getElementById('chat-messages');
+  box.innerHTML = `<div class="msg assistant">
+    <div class="msg-avatar">🤖</div>
+    <div><div class="msg-bubble">대화가 초기화되었습니다. 새로운 질문을 해주세요.</div>
+    <div class="msg-time">시스템</div></div></div>`;
+}
+
+// ── 데이터 컨텍스트 빌더 ──────────────────────────
+function buildDataContext() {
+  if (!G.data || !G.applied.length) return null;
+
+  const d = G.data;
+  const pd = d.period_days || {};
+  const mPd = pd['당월'] || {};
+  const metrics = G.applied.map(id => METRIC_MAP[id]).filter(Boolean);
+
+  const lines = [
+    `병원명: 삼성창원병원`,
+    `조회 기간: ${d.year}년 ${d.month}월`,
+    `입원일수(당월): ${mPd.입원일수 || 0}일`,
+    `경영일수(당월): ${mPd.경영일수 || 0}일`,
+    `선택 지표: ${metrics.map(m => m.label).join(', ')}`,
+    '',
+  ];
+
+  // 기간별 데이터 테이블
+  const periods = ['당월', '전월', '전년동기', '누계', '전년누계'];
+  periods.forEach(p => {
+    const pInfo = pd[p] || {};
+    const hasData = d.data.some(r => Object.keys(r[p] || {}).length > 1);
+    if (!hasData && p !== '당월') return;
+
+    lines.push(`[${p}] (입원일수:${pInfo.입원일수||0}일 경영일수:${pInfo.경영일수||0}일)`);
+    lines.push('진료과,' + metrics.map(m => m.label).join(','));
+
+    d.data.forEach(r => {
+      const vals = metrics.map(m => {
+        const v = (r[p] || {})[m.id];
+        return v != null ? (m.fmt === 'f' ? Number(v).toFixed(1) : v) : '-';
+      });
+      lines.push(`${r.진료과명},${vals.join(',')}`);
+    });
+
+    // 합계
+    const totLine = metrics.map(m => {
+      const vals = d.data.map(r => parseFloat((r[p] || {})[m.id])).filter(v => !isNaN(v));
+      if (!vals.length) return '-';
+      if (m.fmt === 'f') {
+        const days = (pd[p] || {})[(m.avgBasis === '입원일수' ? '입원일수' : '경영일수')] || 0;
+        const base = m.id.replace('_평균','_전체').replace('재원_전체_전체','재원_전체_합');
+        const bSum = d.data.reduce((s,r) => s + (parseFloat((r[p]||{})[base])||0), 0);
+        return days ? (bSum/days).toFixed(1) : '-';
+      }
+      return vals.reduce((s,v) => s+v, 0).toLocaleString('ko-KR');
+    });
+    lines.push(`합계,${totLine.join(',')}`);
+    lines.push('');
+  });
+
+  // ── 요일별 집계 (당월 기준) ──
+  const wd = d.weekday_data;
+  if (wd && wd.진료과) {
+    // 요일별 데이터에서 선택된 지표만 추출
+    const wdFields = {
+      '재원_전체_평균':    '재원_전체_평균',
+      '실입원_전체':       '실입원_전체',
+      '실입원_외래경유':   '실입원_외래경유',
+      '실입원_응급경유':   '실입원_응급경유',
+      '실퇴원_전체':       '실퇴원_전체',
+      '실퇴원_외래경유':   '실퇴원_외래경유',
+      '실퇴원_응급경유':   '실퇴원_응급경유',
+      '수술_전체':         '수술_전체',
+      '수술_일반':         '수술_일반',
+      '수술_DSC':          '수술_DSC',
+      '외래_전체':         '외래_전체',
+      '외래_신환':         '외래_신환',
+      '예약_전체':         '예약_전체',
+      '예약':              '예약',
+      '당접':              '당접',
+    };
+
+    // 선택된 지표 중 요일별 데이터가 있는 것만 필터
+    const wdMetrics = metrics.filter(m => wdFields[m.id]);
+
+    if (wdMetrics.length > 0) {
+      const 요일순서 = wd.요일순서 || ['월','화','수','목','금','토','일'];
+      lines.push('[요일별 실적 - 당월]');
+      lines.push('진료과,요일,' + wdMetrics.map(m => m.label).join(','));
+
+      Object.entries(wd.진료과).forEach(([deptName, 요일Map]) => {
+        요일순서.forEach(요일 => {
+          const row = 요일Map[요일];
+          if (!row) return;
+          const vals = wdMetrics.map(m => {
+            const v = row[wdFields[m.id]];
+            return v != null ? (m.fmt === 'f' ? Number(v).toFixed(1) : v) : '-';
+          });
+          lines.push(`${deptName},${요일},${vals.join(',')}`);
+        });
+      });
+
+      // 요일별 전체 합계
+      lines.push('');
+      lines.push('[요일별 전체합계 - 당월]');
+      lines.push('요일,' + wdMetrics.map(m => m.label).join(','));
+      요일순서.forEach(요일 => {
+        const row = (wd.전체합계 || {})[요일];
+        if (!row) return;
+        const vals = wdMetrics.map(m => {
+          const v = row[wdFields[m.id]];
+          return v != null ? (m.fmt === 'f' ? Number(v).toFixed(1) : v) : '-';
+        });
+        lines.push(`${요일},${vals.join(',')}`);
+      });
+      lines.push('');
+    }
+  }
+
+  return lines.join('\n');
+}
+
+function updateChatCtx() {
+  const ctx = document.getElementById('chat-ctx');
+  const txt = document.getElementById('chat-ctx-text');
+  const hasData = G.data && G.applied.length > 0;
+  ctx.className = 'chat-ctx' + (hasData ? ' active' : '');
+  if (hasData) {
+    const metrics = G.applied.map(id => METRIC_MAP[id]).filter(Boolean);
+    txt.textContent = `${G.data.year}년 ${G.data.month}월 | ${metrics.length}개 지표 | ${G.data.data?.length || 0}개 진료과 데이터 로드됨`;
+  } else {
+    txt.textContent = '데이터를 조회하고 지표를 적용하면 데이터 기반 답변이 가능합니다';
+  }
+}
+
+// ── 메시지 추가 ──────────────────────────
+function addChatMsg(role, content, isStreaming = false) {
+  const box = document.getElementById('chat-messages');
+  const id = 'msg-' + Date.now();
+  const avatar = role === 'user' ? '👤' : '🤖';
+  const timeStr = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.id = id;
+  div.innerHTML = `<div class="msg-avatar">${avatar}</div>
+    <div style="min-width:0">
+      <div class="msg-bubble" id="bubble-${id}">${isStreaming ?
+        '<div class="typing-dots"><span></span><span></span><span></span></div>' :
+        escapeHtml(content)}</div>
+      <div class="msg-time">${timeStr}</div>
+    </div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return id;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+           .replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+}
+
+function updateBubble(id, text) {
+  const bubble = document.getElementById('bubble-' + id);
+  if (!bubble) return;
+  // <think> 블록 처리
+  const thinkMatch = text.match(/^<think>([\s\S]*?)<\/think>\s*/);
+  let mainText = text;
+  let thinkHtml = '';
+  if (thinkMatch) {
+    mainText = text.slice(thinkMatch[0].length);
+    thinkHtml = `<details class="think-block">
+      <summary>추론 과정 보기</summary>
+      <div style="margin-top:4px">${escapeHtml(thinkMatch[1].trim())}</div>
+    </details>`;
+  }
+  bubble.innerHTML = thinkHtml + escapeHtml(mainText || '...');
+  document.getElementById('chat-messages').scrollTop = 99999;
+}
+
+// ── 스트리밍 전송 ──────────────────────────
+async function sendChatMessage() {
+  if (chatStreaming) return;
+  const input = document.getElementById('chat-input');
+  const question = input.value.trim();
+  if (!question) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  addChatMsg('user', question);
+
+  // 백엔드 URL (FastAPI 경유, Ollama 직접 호출 아님)
+  const backendBase = document.getElementById('cfg-api').value.replace(/\/$/, '');
+
+  // 컨텍스트 구성 (report_data 기반 직렬화)
+  const context = buildDataContext() || '';
+
+  const msgId = addChatMsg('assistant', '', true);
+  chatStreaming = true;
+  document.getElementById('send-btn').disabled = true;
+
+  let fullText = '';
+
+  try {
+    const res = await fetch(`${backendBase}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // 백엔드가 기대하는 스키마: { question, context }
+      body: JSON.stringify({ question, context }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errText}`);
+    }
+
+    // SSE 스트림 파싱: "data: {...}\n\n" 형식
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop();           // 마지막 불완전 조각은 다음 청크로
+
+      for (const part of parts) {
+        for (const line of part.split('\n')) {
+          if (!line.startsWith('data:')) continue;
+          try {
+            const obj = JSON.parse(line.slice(5).trim());
+            if (obj.error) {
+              updateBubble(msgId, `⚠️ 서버 오류: ${obj.error}`);
+              return;
+            }
+            if (obj.token) {
+              fullText += obj.token;
+              updateBubble(msgId, fullText);
+            }
+            if (obj.done) break;
+          } catch {}
+        }
+      }
+    }
+
+    chatHistory.push({ role: 'user', content: question });
+    chatHistory.push({ role: 'assistant', content: fullText });
+
+  } catch (e) {
+    updateBubble(msgId,
+      `⚠️ 오류: ${e.message}\n\n` +
+      `백엔드(${backendBase})가 응답하지 않습니다.\n` +
+      `app.py 서버가 실행 중인지 확인하세요: uvicorn app:app --port 8000`
+    );
+  } finally {
+    chatStreaming = false;
+    document.getElementById('send-btn').disabled = false;
+  }
+}
+
+// 백엔드 연결 상태 확인
+async function checkBackend() {
+  const backendBase = document.getElementById('cfg-api').value.replace(/\/$/, '');
+  const statusEl = document.getElementById('backend-status');
+  statusEl.textContent = '확인 중…';
+  statusEl.style.color = '#6b7280';
+  try {
+    const res = await fetch(`${backendBase}/health`, { signal: AbortSignal.timeout(5000) });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      statusEl.textContent = `✅ 연결됨 (${data.model})`;
+      statusEl.style.color = '#16a34a';
+    } else {
+      statusEl.textContent = `⚠️ 모델 미준비`;
+      statusEl.style.color = '#d97706';
+    }
+  } catch (e) {
+    statusEl.textContent = '❌ 연결 실패';
+    statusEl.style.color = '#dc2626';
+  }
+}
+
+// applyMetrics 호출 후 컨텍스트 업데이트
+const _origApply = applyMetrics;
+// applyMetrics 이후 컨텍스트 갱신 훅
+function applyMetrics() {
+  syncSelectedFromDOM();
+  if(!G.selected.length){alert('지표를 하나 이상 선택해주세요.');return;}
+  if(!G.data){alert('먼저 조회 버튼을 눌러 데이터를 불러오세요.');return;}
+  G.applied=[...G.selected];
+  G.sortField=null;
+  renderResult();
+  updateChatCtx();   // 챗봇 컨텍스트 갱신
+}
+
+// ════════════════════════════════════════════════════
+// 초기화
+// ════════════════════════════════════════════════════
+renderMetricList();
+renderSelected();
+
+(async()=>{
+  try{
+    const res=await fetch('report_data.json');
+    if(!res.ok)return;
+    const data=await res.json();
+    if(data.mode!=='monthly') return;  // 양식 불일치 시 무시
+    const sel=document.getElementById('dept-sel');
+    if(sel.options.length<=1)(data.dept_list||[]).forEach(d=>{
+      const o=document.createElement('option');o.value=d.code;o.textContent=d.name;sel.appendChild(o);
+    });
+    // 연도·월 맞추기
+    if(data.year) document.getElementById('sel-year').value=data.year;
+    if(data.month) document.getElementById('sel-month').value=data.month;
+  }catch{}
+})();
+</script>
+</body>
+</html>

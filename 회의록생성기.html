@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>회의록 생성기</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+
+    .container { width: 100%; max-width: 720px; }
+
+    .app-header { text-align: center; margin-bottom: 28px; }
+    .app-header h1 { font-size: 1.6rem; font-weight: 700; color: #1a202c; letter-spacing: -0.5px; }
+    .app-header p { margin-top: 6px; font-size: 0.85rem; color: #718096; }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      padding: 28px 32px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #4a5568;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .field { margin-bottom: 16px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 600; color: #2d3748; margin-bottom: 6px; }
+    .field label .required { color: #e53e3e; margin-left: 2px; }
+    .field input[type="text"],
+    .field input[type="password"],
+    .field textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      color: #1a202c;
+      background: #fff;
+      transition: border-color .2s;
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus {
+      border-color: #4299e1;
+      box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
+    }
+    .field textarea { resize: vertical; min-height: 72px; }
+    .field .hint { margin-top: 4px; font-size: 0.76rem; color: #a0aec0; }
+
+    .api-key-wrap { position: relative; }
+    .api-key-wrap input { padding-right: 44px; }
+    .api-key-wrap .toggle-eye {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer; color: #a0aec0;
+      font-size: 1rem; line-height: 1; padding: 4px;
+    }
+    .api-key-wrap .toggle-eye:hover { color: #4a5568; }
+
+    .file-upload-area {
+      border: 2px dashed #cbd5e0;
+      border-radius: 8px;
+      padding: 24px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
+      background: #f7fafc;
+    }
+    .file-upload-area:hover, .file-upload-area.dragover { border-color: #4299e1; background: #ebf8ff; }
+    .file-upload-area .upload-icon { font-size: 2rem; margin-bottom: 8px; display: block; }
+    .file-upload-area .upload-text { font-size: 0.85rem; color: #4a5568; }
+    .file-upload-area .upload-text span { color: #3182ce; font-weight: 600; }
+    .file-upload-area .file-name { margin-top: 8px; font-size: 0.82rem; color: #276749; font-weight: 600; }
+    #file-input { display: none; }
+
+    .btn-generate {
+      width: 100%;
+      padding: 14px;
+      background: #2b6cb0;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-generate:hover:not(:disabled) { background: #2c5282; }
+    .btn-generate:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .spinner {
+      width: 18px; height: 18px;
+      border: 3px solid rgba(255,255,255,0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      display: none;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: #fff5f5;
+      border: 1px solid #feb2b2;
+      border-radius: 8px;
+      color: #c53030;
+      font-size: 0.84rem;
+      display: none;
+    }
+
+    /* ── 미리보기 화면 ── */
+    #preview-screen { display: none; }
+
+    .preview-actions { display: flex; gap: 12px; margin-bottom: 20px; }
+    .btn-back {
+      flex: 1; padding: 12px;
+      background: #fff; border: 1.5px solid #cbd5e0; border-radius: 8px;
+      font-size: 0.95rem; font-weight: 600; font-family: inherit;
+      color: #4a5568; cursor: pointer; transition: background .15s;
+    }
+    .btn-back:hover { background: #f7fafc; }
+
+    .btn-download {
+      flex: 1; padding: 12px;
+      background: #276749; color: #fff; border: none; border-radius: 8px;
+      font-size: 0.95rem; font-weight: 700; font-family: inherit;
+      cursor: pointer; transition: background .15s;
+    }
+    .btn-download:hover { background: #22543d; }
+    .btn-download:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── 회의록 본문 ── */
+    #minutes-area {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      padding: 44px 44px 52px;
+      color: #1a202c;
+    }
+
+    .minutes-header {
+      text-align: center;
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 2.5px solid #2b6cb0;
+    }
+    .minutes-header .doc-label {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 3px;
+      color: #4a5568; text-transform: uppercase; margin-bottom: 10px;
+    }
+    .minutes-header .meeting-name {
+      font-size: 1.55rem; font-weight: 800; color: #1a202c; letter-spacing: -0.5px;
+    }
+
+    .info-table { width: 100%; border-collapse: collapse; margin-bottom: 32px; }
+    .info-table tr { border-bottom: 1px solid #e2e8f0; }
+    .info-table tr:first-child { border-top: 1px solid #e2e8f0; }
+    .info-table th {
+      padding: 12px 16px 12px 0; width: 120px;
+      font-size: 0.84rem; font-weight: 700; color: #4a5568;
+      vertical-align: top; white-space: nowrap;
+    }
+    .info-table td {
+      padding: 12px 0; font-size: 0.9rem;
+      color: #1a202c; vertical-align: top; line-height: 1.7;
+    }
+    .badge-count {
+      display: inline-block; margin-left: 8px; padding: 1px 9px;
+      background: #ebf8ff; color: #2b6cb0;
+      font-size: 0.76rem; font-weight: 700; border-radius: 20px; vertical-align: middle;
+    }
+
+    .section-divider { border: none; border-top: 1.5px solid #2b6cb0; margin: 0 0 18px; }
+    .section-label {
+      font-size: 0.8rem; font-weight: 800; letter-spacing: 1px;
+      color: #2b6cb0; text-transform: uppercase; margin-bottom: 16px;
+    }
+    .minutes-body {
+      white-space: pre-wrap;
+      font-size: 0.9rem;
+      line-height: 2;
+      color: #2d3748;
+    }
+
+    @media (max-width: 480px) {
+      .card { padding: 20px; }
+      #minutes-area { padding: 28px 22px 36px; }
+      .info-table th { width: 80px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="app-header">
+    <h1>📋 회의록 생성기</h1>
+    <p>회의 정보를 입력하고 녹취 텍스트 파일을 업로드하면 AI가 주요 내용을 요약합니다.</p>
+  </div>
+
+  <!-- 입력 화면 -->
+  <div id="input-screen">
+
+    <div class="card">
+      <div class="card-title">API 설정</div>
+      <div class="field">
+        <label for="api-key">Anthropic API Key <span class="required">*</span></label>
+        <div class="api-key-wrap">
+          <input type="password" id="api-key" placeholder="sk-ant-...">
+          <button class="toggle-eye" id="toggle-eye" title="표시/숨김">👁</button>
+        </div>
+        <p class="hint">입력한 키는 이 브라우저에만 저장되며 외부로 전송되지 않습니다.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">회의 기본 정보</div>
+
+      <div class="field">
+        <label for="meeting-title">회의제목 <span class="required">*</span></label>
+        <input type="text" id="meeting-title" placeholder="예) 2026년 1분기 운영팀 주간 회의">
+      </div>
+
+      <div class="field">
+        <label for="meeting-date">회의일자 및 요일 <span class="required">*</span></label>
+        <input type="text" id="meeting-date" placeholder="예) 2026.03.30 (월)  오후 4:00">
+      </div>
+
+      <div class="field">
+        <label for="attendees">회의참석자 <span class="required">*</span></label>
+        <textarea id="attendees" placeholder="예) 홍길동, 김철수, 이영희"></textarea>
+        <p class="hint">쉼표 또는 줄바꿈으로 구분하면 인원 수가 자동 계산됩니다.</p>
+      </div>
+
+      <div class="field">
+        <label for="absentees">회의불참자</label>
+        <textarea id="absentees" placeholder="없으면 비워두세요" style="min-height:56px;"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">녹취 텍스트 파일</div>
+      <div class="file-upload-area" id="drop-zone">
+        <input type="file" id="file-input" accept=".txt">
+        <span class="upload-icon">📄</span>
+        <p class="upload-text">
+          파일을 여기에 끌어다 놓거나<br>
+          <span>클릭하여 파일 선택</span>
+        </p>
+        <p class="file-name" id="file-name"></p>
+      </div>
+      <p class="hint" style="margin-top:8px;">지원 형식: .txt (CLOVA Note 등 녹취 텍스트)</p>
+    </div>
+
+    <div class="card" style="padding: 20px 32px;">
+      <button class="btn-generate" id="btn-generate" disabled>
+        <div class="spinner" id="spinner"></div>
+        <span id="btn-label">회의록 생성</span>
+      </button>
+      <div class="error-msg" id="error-msg"></div>
+    </div>
+
+  </div>
+
+  <!-- 미리보기 화면 -->
+  <div id="preview-screen">
+    <div class="preview-actions">
+      <button class="btn-back" id="btn-back">← 돌아가기</button>
+      <button class="btn-download" id="btn-download">⬇ JPG 다운로드</button>
+    </div>
+
+    <div id="minutes-area">
+      <div class="minutes-header">
+        <div class="doc-label">Minutes of Meeting</div>
+        <div class="meeting-name" id="out-title"></div>
+      </div>
+
+      <table class="info-table">
+        <tr>
+          <th>일&nbsp;&nbsp;&nbsp;&nbsp;시</th>
+          <td id="out-date"></td>
+        </tr>
+        <tr>
+          <th>참&nbsp;석&nbsp;자</th>
+          <td id="out-attendees"></td>
+        </tr>
+        <tr>
+          <th>불&nbsp;참&nbsp;자</th>
+          <td id="out-absentees"></td>
+        </tr>
+      </table>
+
+      <hr class="section-divider">
+      <div class="section-label">주요 현안 및 이슈</div>
+      <div class="minutes-body" id="out-content"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const API_URL = 'https://api.anthropic.com/v1/messages';
+  const LS_KEY  = 'mtg_api_key';
+
+  const apiKeyInput    = document.getElementById('api-key');
+  const toggleEye      = document.getElementById('toggle-eye');
+  const meetingTitle   = document.getElementById('meeting-title');
+  const meetingDate    = document.getElementById('meeting-date');
+  const attendeesInput = document.getElementById('attendees');
+  const absenteesInput = document.getElementById('absentees');
+  const fileInput      = document.getElementById('file-input');
+  const dropZone       = document.getElementById('drop-zone');
+  const fileNameEl     = document.getElementById('file-name');
+  const btnGenerate    = document.getElementById('btn-generate');
+  const btnLabel       = document.getElementById('btn-label');
+  const spinner        = document.getElementById('spinner');
+  const errorMsg       = document.getElementById('error-msg');
+  const inputScreen    = document.getElementById('input-screen');
+  const previewScreen  = document.getElementById('preview-screen');
+  const btnBack        = document.getElementById('btn-back');
+  const btnDownload    = document.getElementById('btn-download');
+
+  let uploadedText = '';
+
+  const saved = localStorage.getItem(LS_KEY);
+  if (saved) apiKeyInput.value = saved;
+
+  apiKeyInput.addEventListener('input', () => {
+    localStorage.setItem(LS_KEY, apiKeyInput.value.trim());
+    updateBtn();
+  });
+
+  toggleEye.addEventListener('click', () => {
+    const isPass = apiKeyInput.type === 'password';
+    apiKeyInput.type = isPass ? 'text' : 'password';
+    toggleEye.textContent = isPass ? '🙈' : '👁';
+  });
+
+  function parseNames(str) {
+    return str.split(/[,\/\n]+/).map(s => s.trim()).filter(Boolean);
+  }
+
+  function updateBtn() {
+    btnGenerate.disabled = !(
+      apiKeyInput.value.trim() &&
+      meetingTitle.value.trim() &&
+      meetingDate.value.trim() &&
+      attendeesInput.value.trim() &&
+      uploadedText
+    );
+  }
+
+  [meetingTitle, meetingDate, attendeesInput, absenteesInput].forEach(el =>
+    el.addEventListener('input', updateBtn)
+  );
+
+  function handleFile(file) {
+    if (!file) return;
+    if (!file.name.endsWith('.txt')) { alert('.txt 파일만 업로드할 수 있습니다.'); return; }
+    const reader = new FileReader();
+    reader.onload = e => {
+      uploadedText = e.target.result;
+      fileNameEl.textContent = '✅ ' + file.name;
+      updateBtn();
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    handleFile(e.dataTransfer.files[0]);
+  });
+
+  function showError(msg) { errorMsg.textContent = msg; errorMsg.style.display = 'block'; }
+  function clearError()   { errorMsg.style.display = 'none'; }
+
+  function setLoading(on) {
+    btnGenerate.disabled = on;
+    spinner.style.display = on ? 'block' : 'none';
+    btnLabel.textContent  = on ? 'AI가 요약 중입니다...' : '회의록 생성';
+  }
+
+  btnGenerate.addEventListener('click', async () => {
+    clearError();
+    setLoading(true);
+
+    const systemPrompt = `당신은 전문 회의록 작성 비서입니다.
+회의 녹취 텍스트에서 업무와 직접 관련된 주요 현안과 이슈만 추출하여 간결하게 정리합니다.
+
+작성 규칙:
+- 인사말, 잡담, 개인적 대화 등 업무 외 내용은 모두 제외
+- 주요 현안/이슈를 번호 목록(1. 2. 3. ...)으로 구분
+- 각 항목은 핵심 내용을 2~4줄로 요약
+- 결정된 사항은 줄 앞에 [결정] 표시
+- 후속 조치·담당자가 언급된 경우 줄 앞에 [조치] 표시
+- 추가 확인이 필요한 사항은 줄 앞에 [확인 필요] 표시
+- 한국어로 작성`;
+
+    const userMsg = `아래 회의 녹취 텍스트를 읽고 주요 현안 및 이슈 중심으로 회의록 본문을 작성해 주세요.
+
+[녹취 텍스트]
+${uploadedText}`;
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKeyInput.value.trim(),
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 4096,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userMsg }]
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `API 오류 (${res.status})`);
+      }
+
+      const data    = await res.json();
+      const summary = data.content?.[0]?.text || '';
+
+      renderPreview(summary);
+
+    } catch (e) {
+      showError('오류: ' + e.message);
+      setLoading(false);
+      updateBtn();
+    }
+  });
+
+  function renderPreview(summary) {
+    const attendeeList = parseNames(attendeesInput.value);
+    const absenteeList = parseNames(absenteesInput.value);
+
+    document.getElementById('out-title').textContent = meetingTitle.value.trim();
+    document.getElementById('out-date').textContent  = meetingDate.value.trim();
+
+    const attendeesEl = document.getElementById('out-attendees');
+    attendeesEl.innerHTML =
+      attendeeList.join(', ') +
+      `<span class="badge-count">총 ${attendeeList.length}명</span>`;
+
+    document.getElementById('out-absentees').textContent =
+      absenteeList.length ? absenteeList.join(', ') : '없음';
+
+    document.getElementById('out-content').textContent = summary;
+
+    inputScreen.style.display  = 'none';
+    previewScreen.style.display = 'block';
+    window.scrollTo(0, 0);
+    setLoading(false);
+  }
+
+  btnBack.addEventListener('click', () => {
+    previewScreen.style.display = 'none';
+    inputScreen.style.display   = 'block';
+    window.scrollTo(0, 0);
+    updateBtn();
+  });
+
+  btnDownload.addEventListener('click', async () => {
+    btnDownload.disabled     = true;
+    btnDownload.textContent  = '저장 중...';
+    try {
+      const canvas = await html2canvas(document.getElementById('minutes-area'), {
+        scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false
+      });
+      const link = document.createElement('a');
+      const safeTitle = meetingTitle.value.trim().replace(/[\\/:*?"<>|]/g, '_');
+      const safeDate  = meetingDate.value.trim().replace(/[\\/:*?"<>|]/g, '_');
+      link.download = `회의록_${safeTitle}_${safeDate}.jpg`;
+      link.href = canvas.toDataURL('image/jpeg', 0.95);
+      link.click();
+    } catch (e) {
+      alert('다운로드 중 오류가 발생했습니다: ' + e.message);
+    } finally {
+      btnDownload.disabled    = false;
+      btnDownload.textContent = '⬇ JPG 다운로드';
+    }
+  });
+</script>
+</body>
+</html>
